@@ -66,6 +66,14 @@ TEST_F(ParameterizedAggregates, PercentileEmpty) {
         db_, "SELECT stat_percentile(val, 0.5) FROM empty_data"));
 }
 
+/// @brief Edge case: a position exactly on an order statistic next to +Inf returns that value
+///        (R: quantile(c(1, 2, Inf), 0.5) = 2; NULL before statcpp 0.8.0)
+TEST_F(ParameterizedAggregates, PercentileNextToInfinity) {
+    exec_sql(db_, "CREATE TABLE pinf (val REAL)");
+    exec_sql(db_, "INSERT INTO pinf VALUES (1),(2),(9e999)");
+    EXPECT_DOUBLE_EQ(query_double(db_, "SELECT stat_percentile(val, 0.5) FROM pinf"), 2.0);
+}
+
 // =====================================================================
 // 3. stat_quartile (returns JSON)
 // =====================================================================
@@ -218,6 +226,20 @@ TEST_F(ParameterizedAggregates, KsTestEmpty) {
         db_, "SELECT stat_ks_test(val) FROM empty_data"));
 }
 
+/// @brief Error case: an infinite value makes the normality tests raise an SQL error
+///        (before statcpp 0.8.0 they reported W = 1, p = 1 and D = 0, p = 1)
+TEST_F(ParameterizedAggregates, NormalityTestsRejectInfinity) {
+    exec_sql(db_, "CREATE TABLE ninf (val REAL)");
+    exec_sql(db_, "INSERT INTO ninf VALUES (1),(2),(3),(4),(9e999)");
+    for (const char* sql : {
+             "SELECT stat_shapiro_wilk(val) FROM ninf",
+             "SELECT stat_ks_test(val) FROM ninf",
+         }) {
+        std::string msg = query_error(db_, sql);
+        EXPECT_NE(msg.find("infinite"), std::string::npos) << sql << " -> actual: " << msg;
+    }
+}
+
 // =====================================================================
 // 9. stat_wilcoxon (returns JSON)
 // =====================================================================
@@ -240,6 +262,16 @@ TEST_F(ParameterizedAggregates, WilcoxonNormal) {
 TEST_F(ParameterizedAggregates, WilcoxonEmpty) {
     EXPECT_TRUE(query_is_null(
         db_, "SELECT stat_wilcoxon(val, 5.5) FROM empty_data"));
+}
+
+/// @brief Boundary: a statistic exactly at its null mean gives p = 1
+///        (R: wilcox.test(1:10, mu = 5.5, exact = FALSE) gives V = 27.5, p = 1)
+TEST_F(ParameterizedAggregates, WilcoxonAtNullMean) {
+    std::string result = query_text(
+        db_, "SELECT stat_wilcoxon(val, 5.5) FROM data");
+    ASSERT_FALSE(result.empty());
+    EXPECT_DOUBLE_EQ(json_double(db_, result, "$.statistic"), 27.5);
+    EXPECT_DOUBLE_EQ(json_double(db_, result, "$.p_value"), 1.0);
 }
 
 // =====================================================================

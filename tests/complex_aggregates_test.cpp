@@ -699,6 +699,20 @@ TEST_F(ComplexAggregates, EqualVarianceGivesZeroStatistic) {
     }
 }
 
+/// @brief Boundary: when the absolute deviations do not vary within any group but their group
+///        means differ, Levene's F is +Inf (written as JSON null) with p = 0. Before statcpp 0.8.0
+///        it was F = 0, p = 1. R's car::leveneTest() is not used as the reference here: it
+///        reports F = 1 for such degenerate data
+TEST_F(ComplexAggregates, LeveneWithoutWithinGroupSpread) {
+    exec_sql(db_, "CREATE TABLE lv (val REAL, grp INTEGER)");
+    exec_sql(db_, "INSERT INTO lv VALUES (1,0),(3,0),(10,1),(30,1),(5,2),(6,2)");
+    std::string r = query_text(db_, "SELECT stat_levene(val, grp) FROM lv");
+    ASSERT_FALSE(r.empty());
+    std::string type_sql = "SELECT json_type('" + r + "', '$.statistic')";
+    EXPECT_EQ(query_text(db_, type_sql.c_str()), "null");
+    EXPECT_DOUBLE_EQ(json_double(db_, r, "$.p_value"), 0.0);
+}
+
 /// @brief Normal case: Cohen's f matches R's sqrt(eta2/(1-eta2))
 TEST_F(ComplexAggregates, CohensFMatchesR) {
     create_group_table(db_);

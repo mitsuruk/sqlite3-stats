@@ -104,6 +104,15 @@ TEST_F(TwoColumnAggregates, KendallTauEmpty) {
         db_, "SELECT stat_kendall_tau(val, val) FROM empty_data"));
 }
 
+/// @brief Edge case: two equal infinite values are a tie, not a discordant pair
+///        (R: cor(c(1, 2, 3, Inf, Inf), 1:5, method = "kendall") = 0.94868329805051377)
+TEST_F(TwoColumnAggregates, KendallTauInfiniteTies) {
+    exec_sql(db_, "CREATE TABLE kinf (x REAL, y REAL)");
+    exec_sql(db_, "INSERT INTO kinf VALUES (1,1),(2,2),(3,3),(9e999,4),(9e999,5)");
+    EXPECT_NEAR(query_double(db_, "SELECT stat_kendall_tau(x, y) FROM kinf"),
+                0.94868329805051377, 1e-14);
+}
+
 // =====================================================================
 // 6. stat_weighted_covariance (weighted covariance)
 // =====================================================================
@@ -137,6 +146,14 @@ TEST_F(TwoColumnAggregates, WeightedMeanNormal) {
 TEST_F(TwoColumnAggregates, WeightedMeanEmpty) {
     EXPECT_TRUE(query_is_null(
         db_, "SELECT stat_weighted_mean(val, val) FROM empty_data"));
+}
+
+/// @brief Edge case: a term with zero weight is left out, even when its value is infinite
+///        (R: weighted.mean(c(Inf, 1, 2), c(0, 1, 1)) = 1.5)
+TEST_F(TwoColumnAggregates, WeightedMeanZeroWeightInfinity) {
+    exec_sql(db_, "CREATE TABLE winf (val REAL, wt REAL)");
+    exec_sql(db_, "INSERT INTO winf VALUES (9e999,0),(1,1),(2,1)");
+    EXPECT_DOUBLE_EQ(query_double(db_, "SELECT stat_weighted_mean(val, wt) FROM winf"), 1.5);
 }
 
 // =====================================================================
@@ -536,6 +553,15 @@ TEST_F(TwoColumnAggregates, MinkowskiDistEmpty) {
     EXPECT_TRUE(query_is_null(
         db_,
         "SELECT stat_minkowski_dist(val, val, 3) FROM empty_data"));
+}
+
+/// @brief Boundary: p = Inf gives the Chebyshev distance max |a_i - b_i|
+///        (a = (1, 2), b = (4, 2) -> 3; before statcpp 0.8.0 the result was 1 for any input)
+TEST_F(TwoColumnAggregates, MinkowskiDistInfiniteP) {
+    exec_sql(db_, "CREATE TABLE mink (a REAL, b REAL)");
+    exec_sql(db_, "INSERT INTO mink VALUES (1,4),(2,2)");
+    EXPECT_DOUBLE_EQ(query_double(db_, "SELECT stat_minkowski_dist(a, b, 9e999) FROM mink"), 3.0);
+    EXPECT_DOUBLE_EQ(query_double(db_, "SELECT stat_chebyshev_dist(a, b) FROM mink"), 3.0);
 }
 
 // =====================================================================

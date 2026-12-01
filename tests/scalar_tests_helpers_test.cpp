@@ -96,6 +96,13 @@ TEST_F(ScalarTestsHelpers, TQuantile) {
     EXPECT_NEAR(result, 2.228, 1e-2);
 }
 
+/// @brief Tail: the quantile keeps its relative accuracy far in the tail
+///        (R: qt(1e-12, 10) = -40.532096178662592; -26.33 before statcpp 0.8.0)
+TEST_F(ScalarTestsHelpers, TQuantileFarTail) {
+    double result = query_double(db_, "SELECT stat_t_quantile(1e-12, 10)");
+    EXPECT_NEAR(result, -40.532096178662592, 40.532096178662592 * 1e-12);
+}
+
 /// @brief Normal case: stat_t_rand(10) -> not NULL (non-deterministic)
 TEST_F(ScalarTestsHelpers, TRand) {
     EXPECT_FALSE(query_is_null(db_, "SELECT stat_t_rand(10)"));
