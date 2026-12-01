@@ -297,6 +297,10 @@ Performs the **Shapiro-Wilk test**. Tests whether data follow a normal distribut
 **Return value**: JSON `{"statistic": W-value, "p_value": ..., "df": n}`
 
 > **Minimum data count**: 3
+>
+> **Infinite values**: Data containing `Inf` or `-Inf` raise an SQL error.
+> Before statcpp 0.8.0 such data gave W = 1, p = 1, that is, they were
+> reported as normal.
 
 ```sql
 -- Normality test
@@ -344,6 +348,12 @@ Performs the **Lilliefors test** (normality test). Tests whether data follow a n
 > 0.01) falls inside that range, so the decision to reject is reliable. Above 0.10 the value
 > only indicates that the sample is consistent with normality and is often returned as exactly
 > `1`; do not read it as an accurate probability or compare two such values.
+> For n > 100 the approximation is evaluated at n = 100 with D scaled by
+> (n / 100)^0.49, as Dallal and Wilkinson prescribe (statcpp 0.8.0; before,
+> the p-values of large samples were too small).
+>
+> **Infinite values**: Data containing `Inf` or `-Inf` raise an SQL error.
+> Before statcpp 0.8.0 such data gave D = 0, p = 1.
 
 ```sql
 -- Lilliefors normality test

@@ -14,7 +14,7 @@ A loadable extension that adds **258 statistical functions** to SQLite3.
 
 ## Overview
 
-sqlite3-stats (formerly sqlite3StatisticalLibrary) is a SQLite3 loadable extension that provides 258 statistical functions callable directly from SQL. Built on [statcpp](https://github.com/mitsuruk/statcpp) (a C++17 header-only statistics library with 386 functions), this extension exposes a curated subset of statistical capabilities as native SQL functions.
+sqlite3-stats (formerly sqlite3StatisticalLibrary) is a SQLite3 loadable extension that provides 258 statistical functions callable directly from SQL. Built on [statcpp](https://github.com/mitsuruk/statcpp) (a C++17 header-only statistics library with 390 functions), this extension exposes a curated subset of statistical capabilities as native SQL functions.
 
 All 258 functions are verified by 266 integration tests and 440 Google Test automated tests.
 
@@ -269,11 +269,11 @@ sqlite3-stats is part of the **statcpp family**. Choose the one that fits your u
 
 | Use case | Repository | Description |
 | --- | --- | --- |
-| C++ library | [statcpp](https://github.com/mitsuruk/statcpp) | C++17 header-only statistics library (386 functions) |
+| C++ library | [statcpp](https://github.com/mitsuruk/statcpp) | C++17 header-only statistics library (390 functions) |
 | UNIX CLI | [statcppCLI](https://github.com/mitsuruk/statcppCLI) | Command-line interface for UNIX pipelines |
 | SQL (SQLite3) | **sqlite3-stats** (this repo) | SQLite3 loadable extension (258 functions) |
 
-**Required statcpp version**: v0.5.1 or later
+**Required statcpp version**: v0.8.0 or later
 
 ## Tested Environments
 
@@ -296,7 +296,7 @@ This project is licensed under the MIT License.
 
 This project uses the following tools and AI assistants:
 
-- **[statcpp](https://github.com/mitsuruk/statcpp)** — C++17 header-only statistics library (386 functions)
+- **[statcpp](https://github.com/mitsuruk/statcpp)** — C++17 header-only statistics library (390 functions)
 - **Claude Code for VS Code (Opus 4.5/4.6)** — Claude generated the initial test code. Claude also suggested corrections to the English in the documentation, code comments, and variable names.
 - **OpenAI ChatGPT 5.2** — Documentation review
 - **LM Studio google/gemma-2-27b** — Documentation review

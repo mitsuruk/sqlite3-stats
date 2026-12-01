@@ -153,6 +153,48 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Dependencies
 
+- **statcpp**: v0.5.1 -> v0.8.0, which takes in the statistical corrections of
+  statcpp 0.6.0, 0.7.0 and 0.8.0. No source change was needed in this library.
+  Most results differ only in the last digits; the following change for the
+  arguments shown (checked against R where R defines the value):
+  - **New SQL errors.** `stat_shapiro_wilk()` and `stat_ks_test()` on data
+    containing `Inf` or `-Inf`; they used to report such data as normal
+    (W = 1, p = 1 and D = 0, p = 1). `stat_poisson_cdf()`,
+    `stat_poisson_quantile()` and the gamma and chi-square CDF and quantile
+    for a mean or shape of about 2^53 or more, near the mean; they used to
+    return `NULL` or an unchecked value (`stat_poisson_quantile(0.5, 1e17)`).
+  - **`stat_rolling_mean()` / `stat_rolling_sum()`**: only the windows
+    containing an `Inf` are affected, as for `stat_moving_avg()`. Every later
+    window used to be `NULL`.
+  - **`stat_percentile()` / `stat_quartile()`**: a position exactly on an order
+    statistic next to an `Inf` returns that value (`{1, 2, Inf}`: median 2,
+    formerly `NULL`).
+  - **`stat_kendall_tau()`**: two equal infinite values count as a tie (0.9487
+    instead of 0.8 for `x = {1, 2, 3, Inf, Inf}`, `y = 1..5`).
+  - **`stat_weighted_mean()`**: a term with zero weight is left out, even when
+    its value is infinite (`{Inf, 1, 2}` with weights `{0, 1, 1}`: 1.5,
+    formerly `NULL`).
+  - **`stat_levene()`**: without spread within any group, F is infinite and
+    the result is `"statistic": null`, `"p_value": 0` (formerly F = 0, p = 1).
+  - **`stat_minkowski_dist()`**: `p = 9e999` (Inf) gives the Chebyshev
+    distance. It used to return 1 for any input.
+  - **`stat_wilcoxon()`**: a statistic exactly at its null mean gives p = 1
+    (`val` 1-10 against 5.5: formerly 0.959).
+  - **`stat_ks_test()`**: for n > 100 the p-value scales D by (n / 100)^0.49,
+    as Dallal and Wilkinson prescribe; the p-values of large samples used to be
+    too small.
+  - **Quantiles**: `stat_t_quantile()` keeps its relative accuracy in the tails
+    (`stat_t_quantile(1e-12, 10)`: -40.532, formerly -26.33);
+    `stat_nbinom_quantile(0.001, 10, 10 / (10 + 1e7))` gives 2960517 (formerly
+    1227822); `stat_geometric_quantile(0.5, 5e-20)` raises the INT64_MAX error
+    instead of returning 0.
+
+  The 266 integration examples produce the same output apart from the
+  functions that draw random numbers, `stat_wilcoxon()` above and relative
+  differences of 1e-10 or less (22 lines). Google Test: 452 cases. Two
+  existing tests were updated (the rolling window after an `Inf`, and the
+  INT64_MAX error now checked with `stat_geometric_quantile()`), and nine new
+  ones cover the changes above.
 - **statcpp**: v0.5.0 -> v0.5.1, a security release that fixes
   out-of-bounds reads, undefined behaviour and a hang. Results for valid
   arguments are unchanged. Arguments that used to give undefined results now
@@ -215,6 +257,12 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Documentation
 
+- **statcpp 0.8.0**: `doc/nan_notes.md` and `doc/ref/window_functions.md` describe
+  the new handling of `Inf` in rolling windows; `doc/ref/parameterized_aggregates.md`,
+  `complex_aggregates.md`, `two_column_aggregates.md` and `scalar_distributions.md`
+  note the new errors and values listed under Dependencies (all with `-ja.md`).
+  The README files, `cmake/statcpp.cmake` and `cmake/statcppCmake.md` / `-jp.md`
+  name statcpp v0.8.0 and its 390 functions.
 - **`doc/nan_notes.md` / `-ja.md`** (new): how the SQL functions treat `NULL`,
   NaN and Inf. Covers what SQLite can store (NaN becomes `NULL`), the
   aggregates (`NULL` rows skipped, a NaN or Inf result returned as `NULL`), the

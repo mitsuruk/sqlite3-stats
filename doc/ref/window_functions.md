@@ -102,12 +102,11 @@ FROM daily_sales;
 ### stat_moving_avg
 
 Computes the **simple moving average** (SMA). Equivalent to
-`stat_rolling_mean`, including for windows that contain `NULL`.
+`stat_rolling_mean`, including for windows that contain `NULL` or `Inf`.
 
-The two differ only after an `Inf` value. `stat_moving_avg` sums each window
-separately, as R's `stats::filter()` does. `stat_rolling_mean` keeps a running
-sum, as R's `zoo::rollmean()` does, so every window after an `Inf` returns
-`NULL`.
+Before statcpp 0.8.0 the two differed after an `Inf` value: `stat_rolling_mean`
+differenced a running sum, so every window after an `Inf` returned `NULL`. Both
+now sum each window separately, as R's `stats::filter()` does.
 
 **Syntax**: `stat_moving_avg(column, window_size)`
 

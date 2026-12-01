@@ -100,6 +100,13 @@ SELECT stat_weibull_cdf(3.0, 2.0, 1.5);     -- ワイブル分布 CDF
 | `stat_poisson_quantile` | `stat_poisson_quantile(q, lambda)` | ポアソン分布分位点 |
 | `stat_poisson_rand` | `stat_poisson_rand(lambda)` | ポアソン分布乱数 |
 
+> **注意(statcpp の制限)**: 平均 lambda が 2^53(9.0e15)程度以上になると、
+> statcpp の不完全ガンマ関数を平均の近くで評価できず、
+> `stat_poisson_cdf` と `stat_poisson_quantile` はそこでエラー
+> ("continued fraction did not converge" または "series did not converge")になる。
+> 同じ大きさの形状パラメータを持つガンマ分布・カイ二乗分布の CDF と分位点も同様である。
+> statcpp 0.8.0 より前は、このような呼び出しがエラーなしに `NULL` や検査されていない値を返していた。
+
 ### 幾何分布
 
 | 関数 | 構文 | 説明 |

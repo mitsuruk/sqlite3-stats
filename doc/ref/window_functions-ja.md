@@ -99,9 +99,11 @@ FROM daily_sales;
 
 ### stat_moving_avg
 
-**単純移動平均** (SMA) を計算する。`NULL` を含む窓も含めて `stat_rolling_mean` と同等。
-異なるのは `Inf` の後だけで、`stat_moving_avg` は R の `stats::filter()` と同じく窓ごとに合計するのに対し、
-`stat_rolling_mean` は R の `zoo::rollmean()` と同じく累積和を使うため、`Inf` 以降の窓はすべて `NULL` を返す。
+**単純移動平均** (SMA) を計算する。
+`NULL` や `Inf` を含む窓も含めて `stat_rolling_mean` と同等。
+statcpp 0.8.0 より前は `Inf` の後だけ異なり、
+`stat_rolling_mean` は累積和の差を使うため `Inf` 以降の窓がすべて `NULL` を返していた。
+現在はどちらも R の `stats::filter()` と同じく窓ごとに合計する。
 
 **構文**: `stat_moving_avg(column, window_size)`
 

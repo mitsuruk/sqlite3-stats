@@ -451,6 +451,12 @@ that holds, matching R's `bartlett.test()`.
 All three return `{"statistic", "p_value", "df"}` and yield NULL when fewer than
 two groups are present. NULL rows are excluded before grouping.
 
+When the absolute deviations do not vary within any group but their group means
+differ (for example every group holds two values), Levene's F is infinite: the
+result is `"statistic": null` (Inf is written as JSON null) with `"p_value": 0`.
+Before statcpp 0.8.0 it was F = 0, p = 1. R's `car::leveneTest()` reports F = 1
+for such data.
+
 ```sql
 -- Check the equal-variance assumption before running ANOVA
 SELECT stat_levene(score, class_id)  AS levene,

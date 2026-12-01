@@ -451,6 +451,10 @@ R の `bartlett.test()` と一致する。
 いずれも `{"statistic", "p_value", "df"}` を返す。群が 2 つ未満の場合は
 NULL を返す。NULL 行は群分割の前に除外される。
 
+どの群でも絶対偏差がばらつかず、その群平均が異なる場合(例えば各群が 2 値だけの場合)、
+Levene の F は無限大になり、`"statistic": null`(Inf は JSON では null と書く)と `"p_value": 0` を返す。
+statcpp 0.8.0 より前は F = 0, p = 1 だった。R の `car::leveneTest()` はこのようなデータで F = 1 を返す。
+
 ```sql
 -- 分散分析の前に等分散性を確認する
 SELECT stat_levene(score, class_id)  AS levene,

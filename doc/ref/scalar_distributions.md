@@ -101,6 +101,14 @@ For each distribution, four variants are provided: PMF / CDF / Quantile / Rand.
 | `stat_poisson_quantile` | `stat_poisson_quantile(q, lambda)` | Poisson distribution quantile |
 | `stat_poisson_rand` | `stat_poisson_rand(lambda)` | Poisson distribution random number |
 
+> **Note (statcpp limitation)**: For a mean lambda of about 2^53 (9.0e15) or
+> more, statcpp's incomplete gamma function cannot be evaluated near the mean,
+> and `stat_poisson_cdf` and `stat_poisson_quantile` raise an error there
+> ("continued fraction did not converge" or "series did not converge"). The
+> same applies to the gamma and chi-square CDF and quantile for shapes of that
+> size. Before statcpp 0.8.0 such calls returned `NULL` or an unchecked value
+> without an error.
+
 ### Geometric Distribution
 
 | Function | Syntax | Description |

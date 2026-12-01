@@ -525,7 +525,11 @@ $$d = \left(\sum_{i=1}^{n}|a_i - b_i|^p\right)^{1/p}$$
 
 | Parameter | Description | Typical values |
 |---|---|---|
-| `p` | Order parameter | p=1: Manhattan, p=2: Euclidean |
+| `p` | Order parameter | p=1: Manhattan, p=2: Euclidean, p=Inf: Chebyshev |
+
+`p = Inf` (written `9e999` in SQL) gives the limit max |a_i - b_i|, the same
+value as `stat_chebyshev_dist`. Before statcpp 0.8.0 it returned 1 for any
+input.
 
 > **Minimum data count**: 1
 

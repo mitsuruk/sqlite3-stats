@@ -147,15 +147,18 @@ examples use `val` = 10, 20, `NULL`, 40, 50, 30 (rows 1-6).
 
 ### Inf in rolling windows
 
-`stat_rolling_mean` and `stat_rolling_sum` keep a running sum, so after an Inf
-every window is `NULL`, as with R's `zoo::rollmean()`. `stat_moving_avg` sums
-each window separately, as R's `stats::filter()` does, so only the windows that
-contain the Inf are affected:
+An Inf affects only the windows that contain it. `stat_rolling_mean`,
+`stat_rolling_sum` and `stat_moving_avg` all return the value of each window,
+as R's `zoo::rollapply(v, k, function(w) sum(w))` and `stats::filter()` do.
+A window holding both `+Inf` and `-Inf` is NaN and returns `NULL`:
 
-| `v` | 1 | `9e999` | 2 | 3 |
-| --- | --- | --- | --- | --- |
-| `stat_rolling_mean(v, 2)` | `NULL` | Inf | Inf | `NULL` |
-| `stat_moving_avg(v, 2)` | `NULL` | Inf | Inf | 2.5 |
+| `v` | 1 | `9e999` | `-9e999` | 3 | 4 |
+| --- | --- | --- | --- | --- | --- |
+| `stat_rolling_mean(v, 2)` | `NULL` | Inf | `NULL` | -Inf | 3.5 |
+| `stat_moving_avg(v, 2)` | `NULL` | Inf | `NULL` | -Inf | 3.5 |
+
+Before statcpp 0.8.0, `stat_rolling_mean` and `stat_rolling_sum` differenced a
+running sum, so every window after an Inf was `NULL`.
 
 Unlike the aggregates, the window functions return Inf as Inf; only NaN
 becomes `NULL`.
