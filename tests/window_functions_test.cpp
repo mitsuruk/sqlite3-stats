@@ -736,8 +736,9 @@ TEST_F(WindowFunctions, FillnaEdgesStayNull) {
 }
 
 /// @brief Inf in a rolling window is returned as Inf (only NaN becomes NULL).
-///        stat_rolling_mean keeps a running sum, so the window after the Inf is NULL
-///        (as R's zoo::rollmean); stat_moving_avg sums each window (as R's stats::filter)
+///        Since statcpp 0.8.0 the rolling sum counts infinite values instead of summing them,
+///        so the window after the Inf is finite again (as R's zoo::rollapply with sum);
+///        stat_moving_avg sums each window (as R's stats::filter)
 TEST_F(WindowFunctions, InfInRollingWindows) {
     exec_sql(db_, "CREATE TABLE infs (id INTEGER PRIMARY KEY, val REAL)");
     exec_sql(db_, "INSERT INTO infs VALUES (1,1),(2,9e999),(3,2),(4,3)");
@@ -749,7 +750,7 @@ TEST_F(WindowFunctions, InfInRollingWindows) {
     EXPECT_TRUE(std::isnan(rm[0]));
     EXPECT_EQ(rm[1], inf);
     EXPECT_EQ(rm[2], inf);
-    EXPECT_TRUE(std::isnan(rm[3]));
+    EXPECT_DOUBLE_EQ(rm[3], 2.5);
     EXPECT_TRUE(std::isnan(ma[0]));
     EXPECT_EQ(ma[1], inf);
     EXPECT_EQ(ma[2], inf);

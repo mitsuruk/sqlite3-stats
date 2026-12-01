@@ -685,10 +685,24 @@ TEST_F(ScalarDistributions, ResultAboveInt64MaxRaisesSqlError) {
     for (const char* sql : {
              "SELECT stat_n_moe_mean(1.0, 1.767e9, 0.95)",  // about 1.2e19
              "SELECT stat_n_t1(9e-10, 0.8, 0.05)",          // about 9.7e18
-             "SELECT stat_poisson_quantile(0.5, 1.2e19)",   // 1.2e19
+             "SELECT stat_geometric_quantile(0.5, 5e-20)",  // about 1.39e19 (R: qgeom; 0 before statcpp 0.6.0)
          }) {
         std::string msg = query_error(db_, sql);
         EXPECT_NE(msg.find("too large"), std::string::npos) << sql << " -> actual: " << msg;
+    }
+}
+
+/// @brief Error case: for a mean of 2^53 or more the incomplete gamma function of statcpp 0.8.0
+///        cannot be evaluated near the mean, so the Poisson quantile raises statcpp's error
+///        (before 0.8.0 it could return a value without any check)
+TEST_F(ScalarDistributions, PoissonQuantileHugeMeanRaisesSqlError) {
+    for (const char* sql : {
+             "SELECT stat_poisson_quantile(0.5, 1e17)",
+             "SELECT stat_poisson_quantile(0.5, 1.2e19)",
+         }) {
+        std::string msg = query_error(db_, sql);
+        EXPECT_NE(msg.find("continued fraction did not converge"), std::string::npos)
+            << sql << " -> actual: " << msg;
     }
 }
 
