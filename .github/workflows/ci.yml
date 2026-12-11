@@ -35,7 +35,12 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake g++-13
+          sudo apt-get install -y cmake g++-13 libgtest-dev libgmock-dev
+
+      # Google Test is not built on MSVC (see CMakeLists.txt), so it runs on macOS and Ubuntu
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: brew install googletest
 
       - name: Configure
         if: runner.os != 'Windows'
@@ -45,7 +50,7 @@ jobs:
         run: |
           mkdir build
           cd build
-          cmake ..
+          cmake .. -DSTAT_TESTS=ON
 
       - name: Configure (Windows)
         if: runner.os == 'Windows'
@@ -66,6 +71,10 @@ jobs:
         if: runner.os != 'Windows'
         working-directory: build
         run: ./a.out
+
+      - name: Google Test
+        if: runner.os != 'Windows'
+        run: ctest --test-dir build --output-on-failure
 
       - name: Test (Windows)
         if: runner.os == 'Windows'

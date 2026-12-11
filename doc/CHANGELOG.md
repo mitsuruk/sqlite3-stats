@@ -52,6 +52,10 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **CI runs the Google Test suite** on `macos-latest` and `ubuntu-latest`
+  (`-DSTAT_TESTS=ON`, then `ctest`), after `a.out`. It ran only `a.out` before,
+  so the GCC failures fixed by statcpp v0.8.1 went unnoticed. Windows (MSVC)
+  still runs only `a.out`, since the suite is not built on MSVC.
 - **A `NULL` argument or parameter now gives `NULL`, as in SQL**: SQLite reads
   `NULL` as 0 through `sqlite3_value_double()`, so `stat_normal_cdf(NULL)`
   returned 0.5, `stat_percentile(v, NULL)` the minimum and
@@ -156,6 +160,26 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Dependencies
 
+- **statcpp**: v0.8.0 -> v0.8.1, which fixes two random-number functions under
+  GCC's standard library (libstdc++). No source change was needed in this
+  library. macOS (libc++) was not affected by either.
+  - **`stat_geometric_rand()`**: statcpp drew it with
+    `std::geometric_distribution`, which libstdc++ computes from `log(1.0 - p)`;
+    for p below about 1.1e-16 that is 0, so every draw was undefined behaviour
+    (`stat_geometric_rand(2.2e-18)` gave 0 on arm64 and raised the INT64_MAX
+    error on the x86-64 CI of DuckDB-stats), and near p = 1e-16 the mean was 10%
+    low. statcpp 0.8.1 draws by inversion with `log1p(-p)`, so the draws differ
+    from before on every platform.
+  - **`stat_nbinom_rand()` never returned**: near its limit
+    (`stat_nbinom_rand(1, 1.087e-19)`) the gamma draw that is the Poisson mean
+    exceeded 2^64 with probability 13%, and libstdc++'s
+    `std::poisson_distribution` then never returned. Such a draw now raises
+    "result is too large to represent". Draws for ordinary parameters are
+    unchanged.
+
+  Both were found by building the Google Test suite with GCC: the test
+  `RandDrawBelowInt64MaxIsReturned` failed and `RandDrawAboveInt64MaxRaisesSqlError`
+  hung. The suite passes under g++-16 and Apple Clang with v0.8.1.
 - **statcpp**: v0.5.1 -> v0.8.0, which takes in the statistical corrections of
   statcpp 0.6.0, 0.7.0 and 0.8.0. No source change was needed in this library.
   Most results differ only in the last digits; the following change for the

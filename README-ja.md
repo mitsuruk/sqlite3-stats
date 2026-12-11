@@ -272,13 +272,15 @@ sqlite3-stats は **statcpp ファミリー** の一部です。用途に応じ�
 | UNIX CLI | [statcppCLI](https://github.com/mitsuruk/statcppCLI) | UNIX パイプライン向けコマンドラインツール |
 | SQL (SQLite3) | **sqlite3-stats** (このリポジトリ) | SQLite3 ロード可能な拡張機能 (258 関数) |
 
-**対応 statcpp バージョン**: v0.8.0 以降
+**対応 statcpp バージョン**: v0.8.1 以降
 
 ## 動作確認環境
 
 - macOS + Apple Clang 21.0.0
 - Ubuntu + GCC 13
 - Windows 11 (ARM64, Parallels) + MSVC 19.x (Visual Studio 2026 Community)
+- CI (GitHub Actions): `macos-latest` と `ubuntu-latest` で `a.out` と
+  Google Test を, `windows-latest` で `a.out` を実行する
 
 **必要な SQLite のバージョン**: 3.25.0 以上. 本拡張が使うウィンドウ関数の API
 (`sqlite3_create_window_function`) が追加されたバージョンである.

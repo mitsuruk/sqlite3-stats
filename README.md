@@ -273,13 +273,15 @@ sqlite3-stats is part of the **statcpp family**. Choose the one that fits your u
 | UNIX CLI | [statcppCLI](https://github.com/mitsuruk/statcppCLI) | Command-line interface for UNIX pipelines |
 | SQL (SQLite3) | **sqlite3-stats** (this repo) | SQLite3 loadable extension (258 functions) |
 
-**Required statcpp version**: v0.8.0 or later
+**Required statcpp version**: v0.8.1 or later
 
 ## Tested Environments
 
 - macOS + Apple Clang 21.0.0
 - Ubuntu + GCC 13
 - Windows 11 (ARM64, Parallels) + MSVC 19.x (Visual Studio 2026 Community)
+- CI (GitHub Actions): `macos-latest` and `ubuntu-latest` run `a.out` and the
+  Google Test suite; `windows-latest` runs `a.out`
 
 **Required SQLite version**: 3.25.0 or later, which added the window function
 API (`sqlite3_create_window_function`) that this extension uses. The extension
