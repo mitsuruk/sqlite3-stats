@@ -281,6 +281,23 @@ sqlite3-stats is part of the **statcpp family**. Choose the one that fits your u
 - Ubuntu + GCC 13
 - Windows 11 (ARM64, Parallels) + MSVC 19.x (Visual Studio 2026 Community)
 
+**Required SQLite version**: 3.25.0 or later, which added the window function
+API (`sqlite3_create_window_function`) that this extension uses. The extension
+and the window function examples were run on 3.25.0 and 3.28.0 as well. The
+documentation examples that read JSON results use `json_extract()`, which is
+built into SQLite 3.38.0 and later; earlier versions need a build with
+`-DSQLITE_ENABLE_JSON1`.
+
+SQLite versions tested on macOS (2026-12-11):
+
+- **SQLite 3.55.0**: the version the build downloaded, linked into the Google Test
+  suite and `a.out`.
+- **sqlite3 CLI 3.50.2**: loading the extension with `.load` and running the
+  documentation examples.
+
+`cmake/sqlite3.cmake` downloads the latest SQLite release when no cached copy is
+in `download/sqlite3/`, so a fresh build or a CI run may use a newer version.
+
 ## License
 
 This project is licensed under the MIT License.

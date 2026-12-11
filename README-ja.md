@@ -280,6 +280,20 @@ sqlite3-stats は **statcpp ファミリー** の一部です。用途に応じ�
 - Ubuntu + GCC 13
 - Windows 11 (ARM64, Parallels) + MSVC 19.x (Visual Studio 2026 Community)
 
+**必要な SQLite のバージョン**: 3.25.0 以上. 本拡張が使うウィンドウ関数の API
+(`sqlite3_create_window_function`) が追加されたバージョンである.
+拡張とウィンドウ関数の例は 3.25.0 と 3.28.0 でも実行して確認した.
+JSON の結果を読むドキュメントの例は `json_extract()` を使う. これは SQLite 3.38.0 以降に組み込まれており,
+それより前のバージョンでは `-DSQLITE_ENABLE_JSON1` を付けたビルドが必要である.
+
+macOS で確認した SQLite のバージョン (2026-12-11):
+
+- **SQLite 3.55.0**: ビルドがダウンロードしたバージョン. Google Test スイートと `a.out` にリンクして確認.
+- **sqlite3 CLI 3.50.2**: `.load` で拡張をロードし, ドキュメントの例を実行して確認.
+
+`cmake/sqlite3.cmake` は `download/sqlite3/` にキャッシュがなければ最新の SQLite をダウンロードするため,
+新規ビルドや CI ではより新しいバージョンが使われることがある.
+
 ## ライセンス
 
 このプロジェクトは MIT ライセンスの下で公開されています。
