@@ -283,6 +283,13 @@ Performs **equal-frequency binning** (quantile binning). Divides into n bins so 
 |---|---|
 | `n_bins` | Number of bins (integer) |
 
+The value of rank *i* (0-based, ties in input order) goes to bin
+floor(*i* × `n_bins` / *n*), so bin sizes differ by at most one: 10 values in
+3 bins give sizes 4 3 3, and 9 values in 4 bins give 3 2 2 2. Before
+statcpp 0.8.0 the whole shortfall fell on the last bins (4 4 2 and 3 3 3 0).
+The larger bins are spread out rather than put first: 10 values in 4 bins give
+3 2 3 2.
+
 ```sql
 -- Binning based on quartiles
 SELECT name, income,

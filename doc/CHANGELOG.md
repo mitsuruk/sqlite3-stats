@@ -149,7 +149,10 @@ This project follows [Semantic Versioning](https://semver.org/).
   `stat_nbinom_quantile()` cast statcpp's unsigned result straight to a signed
   64-bit integer, so a result above 9223372036854775807 came back negative
   (for example `stat_n_moe_mean(1.0, 1.767e9, 0.95)`). Such a result now raises
-  an SQL error.
+  an SQL error. The same applies to the draws of `stat_poisson_rand()`,
+  `stat_geometric_rand()` and `stat_nbinom_rand()`: statcpp limits their mean
+  to below 2^63, but a single draw can exceed INT64_MAX (about half of the
+  draws of `stat_poisson_rand(9.2233720368e18)` came back negative).
 
 ### Dependencies
 
@@ -163,9 +166,25 @@ This project follows [Semantic Versioning](https://semver.org/).
     `stat_poisson_quantile()` and the gamma and chi-square CDF and quantile
     for a mean or shape of about 2^53 or more, near the mean; they used to
     return `NULL` or an unchecked value (`stat_poisson_quantile(0.5, 1e17)`).
+    Data with zero variance up to rounding, as R's `t.test()` decides:
+    `stat_t_test()` and `stat_t_test_paired()` (`{0.1, 0.1, 0.1}` gave
+    t = 1.0e16, p = 0), `stat_population_skewness()` (gave -1),
+    `stat_pearson_r()` and `stat_permutation_corr()` with a constant column
+    (gave 0 and p = 0.000999). `stat_kendall_tau()` when every value of a
+    column is tied (gave 0). `stat_poisson_rand()`, `stat_geometric_rand()`
+    and `stat_nbinom_rand()` when the mean is 2^63 or more (gave -1), and
+    `stat_nbinom_rand()` with `r = 9e999` (Inf) and `stat_binomial_rand()`
+    with n above 2^53, which never returned.
+  - **`stat_tukey_hsd()`**: the studentized range quantile is accurate for
+    many groups, so the intervals and decisions match R's `TukeyHSD()` (an
+    example with 20 groups of 51 values: 49 significant pairs, formerly 0).
   - **`stat_rolling_mean()` / `stat_rolling_sum()`**: only the windows
     containing an `Inf` are affected, as for `stat_moving_avg()`. Every later
     window used to be `NULL`.
+  - **`stat_bin_freq()`**: bin sizes differ by at most one (10 values in
+    3 bins: 4 3 3, formerly 4 4 2; 9 values in 4 bins: 3 2 2 2, formerly
+    3 3 3 0). The larger bins are spread out: 10 values in 4 bins give
+    3 2 3 2.
   - **`stat_percentile()` / `stat_quartile()`**: a position exactly on an order
     statistic next to an `Inf` returns that value (`{1, 2, Inf}`: median 2,
     formerly `NULL`).
@@ -174,6 +193,15 @@ This project follows [Semantic Versioning](https://semver.org/).
   - **`stat_weighted_mean()`**: a term with zero weight is left out, even when
     its value is infinite (`{Inf, 1, 2}` with weights `{0, 1, 1}`: 1.5,
     formerly `NULL`).
+  - **`stat_weighted_median()` / `stat_weighted_percentile()`**: a cumulative
+    weight of exactly one half gives the mean of the two middle values
+    (`{1, 2, 3, 4}` with weights `{0.3, 0.4, 0.4, 0.3}`: 2.5, formerly 3), and
+    a value with zero weight takes no part (`{1, 2, 3}` with weights
+    `{1, 0, 1}`, p = 0.5: 2, formerly 1.5).
+  - **`stat_shapiro_wilk()`**: n <= 5 matches R's `shapiro.test()`
+    (`{1, 2, 3, 4, 12}`: W = 0.7868, p = 0.0630, formerly W = 0.7714,
+    p = 0.0464).
+  - **`stat_pearson_r()`**: values near 1e100 no longer underflow to 0.
   - **`stat_levene()`**: without spread within any group, F is infinite and
     the result is `"statistic": null`, `"p_value": 0` (formerly F = 0, p = 1).
   - **`stat_minkowski_dist()`**: `p = 9e999` (Inf) gives the Chebyshev
@@ -187,14 +215,24 @@ This project follows [Semantic Versioning](https://semver.org/).
     (`stat_t_quantile(1e-12, 10)`: -40.532, formerly -26.33);
     `stat_nbinom_quantile(0.001, 10, 10 / (10 + 1e7))` gives 2960517 (formerly
     1227822); `stat_geometric_quantile(0.5, 5e-20)` raises the INT64_MAX error
-    instead of returning 0.
+    instead of returning 0. A probability exactly at a step of a discrete CDF
+    gives the smallest k with CDF(k) >= p, as R does
+    (`stat_binomial_quantile(0.5, 7, 0.5)`: 3, formerly 4; likewise
+    `stat_poisson_quantile()` and `stat_geometric_quantile()`). The tails of
+    `stat_beta_quantile()` and `stat_f_quantile()` are accurate
+    (`stat_f_quantile(0.99, 1, 0.1)`: 2.699e38, formerly 9.56e14).
+  - **CDFs and exact tests**: `stat_poisson_cdf(0, 50)` gives 1.93e-22
+    (formerly 0); the binomial and gamma CDFs with shapes of about 1e4 or more
+    are accurate (`stat_binomial_cdf(5000000, 10000000, 0.5)`: 0.50012614,
+    formerly 0.4726; R gives 0.50012616, a relative difference of 3e-8);
+    `stat_fisher_exact(100, 0, 0, 100)` gives p = 2.2e-59 (formerly 9.3e-11).
 
   The 266 integration examples produce the same output apart from the
   functions that draw random numbers, `stat_wilcoxon()` above and relative
-  differences of 1e-10 or less (22 lines). Google Test: 452 cases. Two
+  differences of 1e-10 or less (22 lines). Google Test: 472 cases. Two
   existing tests were updated (the rolling window after an `Inf`, and the
-  INT64_MAX error now checked with `stat_geometric_quantile()`), and nine new
-  ones cover the changes above.
+  INT64_MAX error now checked with `stat_geometric_quantile()`), 27 new ones
+  cover the changes above, and two cover the random draws above INT64_MAX.
 - **statcpp**: v0.5.0 -> v0.5.1, a security release that fixes
   out-of-bounds reads, undefined behaviour and a hang. Results for valid
   arguments are unchanged. Arguments that used to give undefined results now

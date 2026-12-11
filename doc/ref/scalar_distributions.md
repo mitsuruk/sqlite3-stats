@@ -82,6 +82,16 @@ For each distribution, four variants are provided: PMF / CDF / Quantile / Rand.
 > unbounded support, so no finite value satisfies `q = 1.0`. Those three quantile functions
 > return `NULL` there. The binomial, hypergeometric and discrete uniform distributions have
 > bounded support and return their maximum value as usual.
+>
+> **Quantile at a CDF step**: the quantile is the smallest k with CDF(k) >= q,
+> as in R, also when q falls exactly on a step
+> (`stat_binomial_quantile(0.5, 7, 0.5)` is 3). Before statcpp 0.8.0 such a q
+> could give the next k.
+>
+> **Large random counts**: `stat_poisson_rand`, `stat_geometric_rand` and
+> `stat_nbinom_rand` raise an SQL error when the mean is 2^63 or more, or when a
+> single draw exceeds INT64_MAX (9223372036854775807). `stat_binomial_rand`
+> accepts n up to 2^53, and `stat_nbinom_rand` needs a finite r.
 
 ### Binomial Distribution
 

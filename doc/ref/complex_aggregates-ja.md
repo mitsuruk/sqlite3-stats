@@ -500,6 +500,10 @@ SELECT stat_kruskal_wallis(score, class_id) FROM exam_results;
 >
 > **注意**: `stat_dunnett_posthoc` は厳密な多変量 t 分布ではなく Bonferroni
 > 近似を用いるため、R の `multcomp::glht()` よりわずかに保守的になる。
+>
+> **注意(statcpp 0.8.0)**: `stat_tukey_hsd` のスチューデント化範囲の分位点は群が多くても正確になり、
+> 区間と判定が R の `TukeyHSD()` と一致する。以前の版は区間が広すぎた
+> (51 個 × 20 群の例で、R が 49 組を有意とするところ 0 組だった)。
 
 ```sql
 -- 分散分析で有意差が出た後、どのクラス間で差があるかを調べる

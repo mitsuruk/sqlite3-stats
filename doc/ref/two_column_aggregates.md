@@ -57,6 +57,9 @@ $$r = \frac{\text{Cov}(X,Y)}{s_X \cdot s_Y}$$
 
 > **Minimum data count**: 2
 > **Return value range**: -1.0 to 1.0
+>
+> **Constant column**: an SQL error ("zero variance"), where R gives `NA`.
+> statcpp 0.5.1 returned 0. Values near 1e100 no longer underflow to 0.
 
 ```sql
 -- Correlation between height and weight
@@ -107,6 +110,9 @@ Computes the **Kendall rank correlation coefficient** (tau-b). A rank correlatio
 
 > **Minimum data count**: 2
 > **Return value range**: -1.0 to 1.0
+>
+> **All values tied**: when every value of a column is tied, an SQL error
+> ("all values are tied"), where R gives `NA`. statcpp 0.5.1 returned 0.
 
 ```sql
 -- Rank correlation (with tie handling)

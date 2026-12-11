@@ -505,6 +505,11 @@ group against one control only, giving k-1 comparisons instead of k(k-1)/2.
 > **Note**: `stat_dunnett_posthoc` uses a Bonferroni approximation rather than
 > the exact multivariate t distribution, so it is slightly conservative
 > compared with R's `multcomp::glht()`.
+>
+> **Note (statcpp 0.8.0)**: the studentized range quantile of `stat_tukey_hsd`
+> is accurate for many groups, so the intervals and decisions match R's
+> `TukeyHSD()`. Earlier versions gave intervals that were too wide (20 groups of
+> 51 values: 0 significant pairs where R finds 49).
 
 ```sql
 -- Identify which classes differ after a significant ANOVA
