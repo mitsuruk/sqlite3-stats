@@ -770,3 +770,54 @@ TEST_F(ScalarDistributions, NormalOptionalParameters) {
     EXPECT_NEAR(query_double(db_, "SELECT stat_normal_pdf(0.5)"), 0.3520653267642995, 1e-12);
     EXPECT_NEAR(query_double(db_, "SELECT stat_normal_cdf(0.0)"), 0.5, 1e-12);
 }
+
+// =====================================================================
+// Results changed by statcpp 0.6.0 - 0.8.0
+// =====================================================================
+
+/// @brief Boundary: a probability exactly at a step of a discrete CDF gives the smallest k with
+///        CDF(k) >= p, as R does (statcpp 0.5.1 returned 4, 1 and 3)
+TEST_F(ScalarDistributions, DiscreteQuantileAtCdfStep) {
+    EXPECT_EQ(query_int(db_, "SELECT stat_binomial_quantile(0.5, 7, 0.5)"), 3);  // R: qbinom
+    // 0.36787944117144233 is exp(-1) as a double (SQLite may be built without exp())
+    EXPECT_EQ(query_int(db_, "SELECT stat_poisson_quantile(0.36787944117144233, 1)"), 0);  // R: qpois
+    EXPECT_EQ(query_int(db_, "SELECT stat_geometric_quantile(1 - 0.75 * 0.75 * 0.75, 0.25)"), 2);  // R: qgeom
+}
+
+/// @brief Edge case: CDFs far in the tail or with large shape parameters
+///        (statcpp 0.5.1 gave 0, 0.4726 and 0.4786)
+TEST_F(ScalarDistributions, CdfTailsAndLargeShapes) {
+    // R: ppois(0, 50) = 1.9287498479639178e-22
+    EXPECT_NEAR(query_double(db_, "SELECT stat_poisson_cdf(0, 50)") / 1.9287498479639178e-22, 1.0, 1e-12);
+    // R: pbinom(5e6, 1e7, 0.5) = 0.50012615662294702; statcpp 0.8.0 agrees to a relative 3e-8
+    EXPECT_NEAR(query_double(db_, "SELECT stat_binomial_cdf(5000000, 10000000, 0.5)"),
+                0.50012615662294702, 1e-7);
+    // R: pgamma(1e4, 1e4, 1) = 0.50132980833995511
+    EXPECT_NEAR(query_double(db_, "SELECT stat_gamma_cdf(1e4, 1e4, 1)"), 0.50132980833995511, 1e-12);
+}
+
+/// @brief Edge case: a beta quantile far in the lower tail
+///        (R: qbeta(0.025, 0.01, 0.01); statcpp 0.5.1 gave 3.94e-31)
+TEST_F(ScalarDistributions, BetaQuantileFarTail) {
+    EXPECT_NEAR(query_double(db_, "SELECT stat_beta_quantile(0.025, 0.01, 0.01)") / 7.7617449265317786e-131,
+                1.0, 1e-9);
+}
+
+/// @brief Error case: statcpp rejects parameters whose draws cannot be represented
+///        (statcpp 0.5.1 returned -1, or never returned for binomial n = 1e17 and nbinom r = Inf)
+TEST_F(ScalarDistributions, RandParameterTooLargeRaisesError) {
+    struct Case {
+        const char* sql;
+        const char* message;
+    };
+    for (const Case& c : {
+             Case{"SELECT stat_poisson_rand(1e30)", "too large"},
+             Case{"SELECT stat_geometric_rand(1e-300)", "too large"},
+             Case{"SELECT stat_nbinom_rand(1e18, 1e-3)", "too large"},
+             Case{"SELECT stat_nbinom_rand(9e999, 0.5)", "r must be finite"},
+             Case{"SELECT stat_binomial_rand(100000000000000000, 0.5)", "n must not exceed 2^53"},
+         }) {
+        std::string msg = query_error(db_, c.sql);
+        EXPECT_NE(msg.find(c.message), std::string::npos) << c.sql << " -> actual: " << msg;
+    }
+}

@@ -577,3 +577,32 @@ TEST_F(ParameterizedAggregates, OmittedParameterUsesDefault) {
                     "SELECT json_extract(stat_tukey_hsd(val, grp), '$.alpha') FROM grp_data"),
                 0.05, 1e-12);
 }
+
+// =====================================================================
+// Results changed by statcpp 0.6.0 - 0.8.0
+// =====================================================================
+
+/// @brief Error case: data that are constant up to rounding raise an SQL error, as R's t.test
+///        does (statcpp 0.5.1 returned t = 1.0e16 for {0.1, 0.1, 0.1})
+TEST_F(ParameterizedAggregates, TTestConstantRaisesError) {
+    exec_sql(db_, "CREATE TABLE c01 (val REAL)");
+    exec_sql(db_, "INSERT INTO c01 VALUES (0.1),(0.1),(0.1)");
+    std::string msg = query_error(db_, "SELECT stat_t_test(val, 0) FROM c01");
+    EXPECT_NE(msg.find("zero variance"), std::string::npos) << msg;
+}
+
+/// @brief Edge case: small samples (n = 3 and n = 5) match R's shapiro.test
+///        (statcpp 0.5.1 gave p = 0.7547 for n = 3, and W = 0.7714, p = 0.0464 for n = 5)
+TEST_F(ParameterizedAggregates, ShapiroWilkSmallSamples) {
+    exec_sql(db_, "CREATE TABLE sw3 (val REAL)");
+    exec_sql(db_, "INSERT INTO sw3 VALUES (1),(2),(4)");
+    exec_sql(db_, "CREATE TABLE sw5 (val REAL)");
+    exec_sql(db_, "INSERT INTO sw5 VALUES (1),(2),(3),(4),(12)");
+    std::string r3 = query_text(db_, "SELECT stat_shapiro_wilk(val) FROM sw3");
+    std::string r5 = query_text(db_, "SELECT stat_shapiro_wilk(val) FROM sw5");
+    // R: shapiro.test(c(1, 2, 4)) and shapiro.test(c(1, 2, 3, 4, 12))
+    EXPECT_NEAR(json_double(db_, r3, "$.statistic"), 0.96428571428571419, 1e-12);
+    EXPECT_NEAR(json_double(db_, r3, "$.p_value"), 0.63688684502896320, 1e-9);
+    EXPECT_NEAR(json_double(db_, r5, "$.statistic"), 0.78682083391518398, 1e-9);
+    EXPECT_NEAR(json_double(db_, r5, "$.p_value"), 0.063004502770892201, 1e-9);
+}

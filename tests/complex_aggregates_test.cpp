@@ -855,3 +855,33 @@ TEST_F(ComplexAggregates, DunnettAcceptsAllArities) {
     EXPECT_NEAR(query_double(db_, sqls[1]), 0.05, 1e-9);
     EXPECT_NEAR(query_double(db_, sqls[2]), 0.01, 1e-9);
 }
+
+// =====================================================================
+// Results changed by statcpp 0.6.0 - 0.8.0
+// =====================================================================
+
+/// @brief Error case: a constant column has no correlation, so the permutation test raises an
+///        SQL error (statcpp 0.5.1 returned p = 0.000999)
+TEST_F(ComplexAggregates, PermutationCorrConstantRaisesError) {
+    exec_sql(db_, "CREATE TABLE pcc (x REAL, y REAL)");
+    exec_sql(db_, "INSERT INTO pcc VALUES (1,5),(2,5),(3,5),(4,5)");
+    std::string msg = query_error(db_, "SELECT stat_permutation_corr(x, y) FROM pcc");
+    EXPECT_NE(msg.find("zero variance"), std::string::npos) << msg;
+}
+
+/// @brief Edge case: with 20 groups the studentized range quantile is accurate, so the intervals
+///        and decisions match R's TukeyHSD (statcpp 0.5.1 found 0 significant pairs, R finds 49)
+TEST_F(ComplexAggregates, TukeyHsdManyGroups) {
+    exec_sql(db_, "CREATE TABLE tk AS WITH RECURSIVE r(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM r WHERE i < 1019) "
+                  "SELECT (i % 20) * 0.02 + ((i * 7919) % 101) * 0.01 AS val, i % 20 AS grp FROM r");
+    exec_sql(db_, "CREATE TABLE tkr AS SELECT stat_tukey_hsd(val, grp) AS j FROM tk");
+    const char* kSignificant = "\"significant\":true";
+    std::string count_sql = std::string("SELECT (length(j) - length(replace(j, '") + kSignificant +
+                            "', ''))) / length('" + kSignificant + "') FROM tkr";
+    EXPECT_EQ(query_int(db_, count_sql.c_str()), 49);
+    // Half-width of each interval = qtukey(0.95, 20, 1000) * se (R: 5.0253470111150271)
+    const double half = query_double(
+        db_, "SELECT (json_extract(j, '$.comparisons[0].upper') - json_extract(j, '$.comparisons[0].mean_diff'))"
+             " / json_extract(j, '$.comparisons[0].se') FROM tkr");
+    EXPECT_NEAR(half, 5.0253470111150271, 1e-9);
+}

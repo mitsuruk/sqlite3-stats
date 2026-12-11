@@ -600,3 +600,58 @@ TEST_F(TwoColumnAggregates, NullRowsSkippedPairwise) {
     }
     EXPECT_NEAR(query_double(db_, "SELECT stat_pearson_r(x, y) FROM xyn"), 0.98754143975738828, 1e-12);
 }
+
+// =====================================================================
+// Results changed by statcpp 0.6.0 - 0.8.0
+// =====================================================================
+
+/// @brief Error case: paired differences that are constant up to rounding raise an SQL error
+///        (statcpp 0.5.1 returned t = 5.5e14)
+TEST_F(TwoColumnAggregates, TTestPairedConstantDifferenceRaisesError) {
+    exec_sql(db_, "CREATE TABLE pc (x REAL, y REAL)");
+    exec_sql(db_, "INSERT INTO pc VALUES (1.1,1.0),(2.2,2.1),(3.3,3.2),(4.4,4.3)");
+    std::string msg = query_error(db_, "SELECT stat_t_test_paired(x, y) FROM pc");
+    EXPECT_NE(msg.find("zero variance"), std::string::npos) << msg;
+}
+
+/// @brief Error case: a constant column has no correlation, so stat_pearson_r raises an SQL error
+///        (R: cor gives NA; statcpp 0.5.1 returned 0)
+TEST_F(TwoColumnAggregates, PearsonRConstantColumnRaisesError) {
+    exec_sql(db_, "CREATE TABLE pr (x REAL, y REAL)");
+    exec_sql(db_, "INSERT INTO pr VALUES (0.1,1),(0.1,2),(0.1,3)");
+    std::string msg = query_error(db_, "SELECT stat_pearson_r(x, y) FROM pr");
+    EXPECT_NE(msg.find("zero variance"), std::string::npos) << msg;
+}
+
+/// @brief Edge case: values near 1e100 do not underflow the variance product
+///        (R: cor(c(1, 2, 3) * 1e100, c(2, 1, 4) * 1e100); statcpp 0.5.1 returned 0)
+TEST_F(TwoColumnAggregates, PearsonRHugeScale) {
+    exec_sql(db_, "CREATE TABLE ph (x REAL, y REAL)");
+    exec_sql(db_, "INSERT INTO ph VALUES (1e100,2e100),(2e100,1e100),(3e100,4e100)");
+    EXPECT_NEAR(query_double(db_, "SELECT stat_pearson_r(x, y) FROM ph"), 0.65465367070797709, 1e-14);
+}
+
+/// @brief Error case: when every value of a column is tied, Kendall's tau is undefined
+///        (R: cor gives NA; statcpp 0.5.1 returned 0)
+TEST_F(TwoColumnAggregates, KendallTauAllTiedRaisesError) {
+    exec_sql(db_, "CREATE TABLE kt (x REAL, y REAL)");
+    exec_sql(db_, "INSERT INTO kt VALUES (1,5),(2,5),(3,5)");
+    std::string msg = query_error(db_, "SELECT stat_kendall_tau(x, y) FROM kt");
+    EXPECT_NE(msg.find("all values are tied"), std::string::npos) << msg;
+}
+
+/// @brief Edge case: when the cumulative weight reaches exactly half, the weighted median is the
+///        mean of the two middle values (weights {0.3, 0.4, 0.4, 0.3}: 2.5; statcpp 0.5.1 gave 3)
+TEST_F(TwoColumnAggregates, WeightedMedianExactHalfWeight) {
+    exec_sql(db_, "CREATE TABLE wm (val REAL, wt REAL)");
+    exec_sql(db_, "INSERT INTO wm VALUES (1,0.3),(2,0.4),(3,0.4),(4,0.3)");
+    EXPECT_DOUBLE_EQ(query_double(db_, "SELECT stat_weighted_median(val, wt) FROM wm"), 2.5);
+}
+
+/// @brief Edge case: a value with zero weight takes no part in the weighted percentile
+///        ({1, 2, 3} with weights {1, 0, 1}, p = 0.5: 2; statcpp 0.5.1 gave 1.5)
+TEST_F(TwoColumnAggregates, WeightedPercentileZeroWeight) {
+    exec_sql(db_, "CREATE TABLE wp (val REAL, wt REAL)");
+    exec_sql(db_, "INSERT INTO wp VALUES (1,1),(2,0),(3,1)");
+    EXPECT_DOUBLE_EQ(query_double(db_, "SELECT stat_weighted_percentile(val, wt, 0.5) FROM wp"), 2.0);
+}
