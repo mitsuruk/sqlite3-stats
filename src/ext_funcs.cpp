@@ -2995,7 +2995,7 @@ static void sf_poisson_quantile(sqlite3_context* ctx, int /*argc*/, sqlite3_valu
 }
 static void sf_poisson_rand(sqlite3_context* ctx, int /*argc*/, sqlite3_value** argv) {
     double lambda = sqlite3_value_double(argv[0]);
-    result_int64(ctx, static_cast<std::int64_t>(statcpp::poisson_rand(lambda)));
+    result_uint64_checked(ctx, statcpp::poisson_rand(lambda));
 }
 
 static void sf_geometric_pmf(sqlite3_context* ctx, int /*argc*/, sqlite3_value** argv) {
@@ -3015,7 +3015,7 @@ static void sf_geometric_quantile(sqlite3_context* ctx, int /*argc*/, sqlite3_va
 }
 static void sf_geometric_rand(sqlite3_context* ctx, int /*argc*/, sqlite3_value** argv) {
     double p = sqlite3_value_double(argv[0]);
-    result_int64(ctx, static_cast<std::int64_t>(statcpp::geometric_rand(p)));
+    result_uint64_checked(ctx, statcpp::geometric_rand(p));
 }
 
 static void sf_nbinom_pmf(sqlite3_context* ctx, int /*argc*/, sqlite3_value** argv) {
@@ -3039,7 +3039,7 @@ static void sf_nbinom_quantile(sqlite3_context* ctx, int /*argc*/, sqlite3_value
 static void sf_nbinom_rand(sqlite3_context* ctx, int /*argc*/, sqlite3_value** argv) {
     double r = sqlite3_value_double(argv[0]);
     double p = sqlite3_value_double(argv[1]);
-    result_int64(ctx, static_cast<std::int64_t>(statcpp::nbinom_rand(r, p)));
+    result_uint64_checked(ctx, statcpp::nbinom_rand(r, p));
 }
 
 static void sf_hypergeom_pmf(sqlite3_context* ctx, int /*argc*/, sqlite3_value** argv) {
