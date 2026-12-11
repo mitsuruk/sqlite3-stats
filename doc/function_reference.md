@@ -488,12 +488,14 @@ FROM experiment_data;
 ```sql
 -- Comprehensive time series analysis of stock price data
 SELECT date, close_price,
-       stat_moving_avg(close_price, 20) AS sma_20,
-       stat_ema(close_price, 12) AS ema_12,
-       stat_rolling_std(close_price, 20) AS volatility,
-       stat_diff(close_price, 1) AS daily_change,
-       stat_lag(close_price, 1) AS prev_close
-FROM stock_prices;
+       stat_moving_avg(close_price, 20) OVER w AS sma_20,
+       stat_ema(close_price, 12) OVER w AS ema_12,
+       stat_rolling_std(close_price, 20) OVER w AS volatility,
+       stat_diff(close_price, 1) OVER w AS daily_change,
+       stat_lag(close_price, 1) OVER w AS prev_close
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ### Missing Value Handling and Outlier Removal
@@ -501,8 +503,10 @@ FROM stock_prices;
 ```sql
 -- Impute missing values -> detect outliers -> analyze clean data
 SELECT id, raw_value,
-       stat_fillna_interp(raw_value) AS filled,
-       stat_outliers_iqr(raw_value) AS is_outlier,
-       stat_winsorize(raw_value, 5) AS winsorized
-FROM sensor_data;
+       stat_fillna_interp(raw_value) OVER w AS filled,
+       stat_outliers_iqr(raw_value) OVER w AS is_outlier,
+       stat_winsorize(raw_value, 5) OVER w AS winsorized
+FROM sensor_data
+WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY id;
 ```

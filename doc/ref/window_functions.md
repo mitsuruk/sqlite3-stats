@@ -2,6 +2,20 @@
 
 Full-scan window functions. Each function returns one value per row. Do not use `GROUP BY`; calculations are performed within the window frame.
 
+Call them with an `OVER` clause that orders the rows and spans the whole
+partition. The examples name that window once with SQLite's `WINDOW` clause:
+
+```sql
+SELECT date, stat_rolling_mean(price, 3) OVER w
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
+```
+
+Without `OVER` the function runs as an aggregate and returns a single row. With
+`OVER ()` SQLite reuses the first row's value for every row (see
+[Multiple Testing Corrections](#multiple-testing-corrections)).
+
 ← [Function Reference](../function_reference.md)
 
 ---
@@ -29,13 +43,17 @@ Computes the **rolling mean** (moving average). Returns the average of the most 
 ```sql
 -- 3-day rolling mean
 SELECT date, price,
-       stat_rolling_mean(price, 3) AS rolling_avg
-FROM stock_prices;
+       stat_rolling_mean(price, 3) OVER w AS rolling_avg
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 
 -- Smoothing with a 7-day moving average
 SELECT timestamp, value,
-       stat_rolling_mean(value, 7) AS smoothed
-FROM sensor_data;
+       stat_rolling_mean(value, 7) OVER w AS smoothed
+FROM sensor_data
+WINDOW w AS (ORDER BY timestamp ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY timestamp;
 ```
 
 ---
@@ -48,8 +66,10 @@ Computes the **rolling standard deviation**.
 
 ```sql
 SELECT date, price,
-       stat_rolling_std(price, 5) AS rolling_volatility
-FROM stock_prices;
+       stat_rolling_std(price, 5) OVER w AS rolling_volatility
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ---
@@ -62,8 +82,10 @@ Computes the **rolling minimum**.
 
 ```sql
 SELECT date, price,
-       stat_rolling_min(price, 20) AS min_20d
-FROM stock_prices;
+       stat_rolling_min(price, 20) OVER w AS min_20d
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ---
@@ -76,8 +98,10 @@ Computes the **rolling maximum**.
 
 ```sql
 SELECT date, price,
-       stat_rolling_max(price, 20) AS max_20d
-FROM stock_prices;
+       stat_rolling_max(price, 20) OVER w AS max_20d
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ---
@@ -91,8 +115,10 @@ Computes the **rolling sum**.
 ```sql
 -- 7-day cumulative sales
 SELECT date, sales,
-       stat_rolling_sum(sales, 7) AS weekly_total
-FROM daily_sales;
+       stat_rolling_sum(sales, 7) OVER w AS weekly_total
+FROM daily_sales
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ---
@@ -112,8 +138,10 @@ now sum each window separately, as R's `stats::filter()` does.
 
 ```sql
 SELECT date, close_price,
-       stat_moving_avg(close_price, 20) AS sma_20
-FROM stocks;
+       stat_moving_avg(close_price, 20) OVER w AS sma_20
+FROM stocks
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ---
@@ -133,14 +161,18 @@ $$\text{EMA}_t = \alpha \cdot x_t + (1-\alpha) \cdot \text{EMA}_{t-1}, \quad \al
 ```sql
 -- 12-day EMA (alpha = 2/13 ≈ 0.154)
 SELECT date, close_price,
-       stat_ema(close_price, 12) AS ema_12
-FROM stocks;
+       stat_ema(close_price, 12) OVER w AS ema_12
+FROM stocks
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 
 -- Comparing SMA and EMA
 SELECT date, close_price,
-       stat_moving_avg(close_price, 20) AS sma_20,
-       stat_ema(close_price, 20) AS ema_20
-FROM stocks;
+       stat_moving_avg(close_price, 20) OVER w AS sma_20,
+       stat_ema(close_price, 20) OVER w AS ema_20
+FROM stocks
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ---
@@ -156,8 +188,10 @@ Performs **rank transformation**. Returns the rank for each row's value. Tied va
 ```sql
 -- Ranking scores
 SELECT name, score,
-       stat_rank(score) AS rank
-FROM students;
+       stat_rank(score) OVER w AS rank
+FROM students
+WINDOW w AS (ORDER BY name ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY name;
 ```
 
 ---
@@ -172,8 +206,10 @@ Fills NULL values with the **mean of non-NULL values**.
 
 ```sql
 SELECT id, value,
-       stat_fillna_mean(value) AS filled
-FROM measurements;
+       stat_fillna_mean(value) OVER w AS filled
+FROM measurements
+WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY id;
 ```
 
 ---
@@ -186,8 +222,10 @@ Fills NULL values with the **median of non-NULL values**.
 
 ```sql
 SELECT id, value,
-       stat_fillna_median(value) AS filled
-FROM measurements;
+       stat_fillna_median(value) OVER w AS filled
+FROM measurements
+WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY id;
 ```
 
 ---
@@ -201,8 +239,10 @@ Fills NULL values with the **most recent non-NULL value** (forward fill). Leadin
 ```sql
 -- Forward fill for time series data
 SELECT timestamp, sensor_value,
-       stat_fillna_ffill(sensor_value) AS filled
-FROM sensor_data;
+       stat_fillna_ffill(sensor_value) OVER w AS filled
+FROM sensor_data
+WINDOW w AS (ORDER BY timestamp ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY timestamp;
 ```
 
 ---
@@ -215,8 +255,10 @@ Fills NULL values with the **next non-NULL value** (backward fill). Trailing NUL
 
 ```sql
 SELECT timestamp, sensor_value,
-       stat_fillna_bfill(sensor_value) AS filled
-FROM sensor_data;
+       stat_fillna_bfill(sensor_value) OVER w AS filled
+FROM sensor_data
+WINDOW w AS (ORDER BY timestamp ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY timestamp;
 ```
 
 ---
@@ -230,8 +272,10 @@ Fills NULL values using **linear interpolation**. Linearly interpolates between 
 ```sql
 -- Linear interpolation for time series missing values
 SELECT timestamp, temperature,
-       stat_fillna_interp(temperature) AS interpolated
-FROM hourly_data;
+       stat_fillna_interp(temperature) OVER w AS interpolated
+FROM hourly_data
+WINDOW w AS (ORDER BY timestamp ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY timestamp;
 ```
 
 ---
@@ -240,16 +284,21 @@ FROM hourly_data;
 
 ### stat_label_encode
 
-Performs **label encoding** on values. Sorts unique values and assigns integers starting from 0.
+Performs **label encoding** on values. Assigns integers starting from 0 to the
+distinct values in order of first appearance (in the window's `ORDER BY` order).
+The argument is numeric; a text value is read as 0, so encode text categories
+as numbers first.
 
 **Syntax**: `stat_label_encode(column)`
 
 ```sql
--- Convert categorical values to numeric
-SELECT id, color,
-       stat_label_encode(color) AS encoded
-FROM products;
--- color=blue → 0, green → 1, red → 2 (sorted order)
+-- Number the distinct category codes
+SELECT id, region_code,
+       stat_label_encode(region_code) OVER w AS encoded
+FROM products
+WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY id;
+-- region_code = 30, 10, 20, 30 → 0, 1, 2, 0 (order of first appearance)
 ```
 
 ---
@@ -267,8 +316,10 @@ Performs **equal-width binning**. Divides the value range into n equal-width bin
 ```sql
 -- Classify ages into 5 bins
 SELECT name, age,
-       stat_bin_width(age, 5) AS age_group
-FROM customers;
+       stat_bin_width(age, 5) OVER w AS age_group
+FROM customers
+WINDOW w AS (ORDER BY name ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY name;
 ```
 
 ---
@@ -293,8 +344,10 @@ The larger bins are spread out rather than put first: 10 values in 4 bins give
 ```sql
 -- Binning based on quartiles
 SELECT name, income,
-       stat_bin_freq(income, 4) AS income_quartile
-FROM households;
+       stat_bin_freq(income, 4) OVER w AS income_quartile
+FROM households
+WINDOW w AS (ORDER BY name ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY name;
 ```
 
 ---
@@ -314,9 +367,11 @@ Applies a **lag** (delay). Returns the value from k rows earlier. The first k ro
 ```sql
 -- Get the previous period's value
 SELECT date, price,
-       stat_lag(price, 1) AS prev_price,
-       price - stat_lag(price, 1) AS price_change
-FROM stock_prices;
+       stat_lag(price, 1) OVER w AS prev_price,
+       price - stat_lag(price, 1) OVER w AS price_change
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ---
@@ -334,13 +389,17 @@ Computes **differencing**. Applies differencing of the specified order. The firs
 ```sql
 -- First-order differencing (day-over-day change)
 SELECT date, price,
-       stat_diff(price, 1) AS daily_change
-FROM stock_prices;
+       stat_diff(price, 1) OVER w AS daily_change
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 
 -- Second-order differencing (acceleration)
 SELECT date, value,
-       stat_diff(value, 2) AS acceleration
-FROM time_series;
+       stat_diff(value, 2) OVER w AS acceleration
+FROM time_series
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ---
@@ -358,13 +417,17 @@ Computes **seasonal differencing**. Returns the difference from the value `perio
 ```sql
 -- Year-over-year comparison (monthly data, period 12)
 SELECT month, sales,
-       stat_seasonal_diff(sales, 12) AS yoy_change
-FROM monthly_sales;
+       stat_seasonal_diff(sales, 12) OVER w AS yoy_change
+FROM monthly_sales
+WINDOW w AS (ORDER BY month ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY month;
 
 -- Week-over-week same-day comparison (daily data, period 7)
 SELECT date, visitors,
-       stat_seasonal_diff(visitors, 7) AS wow_change
-FROM daily_traffic;
+       stat_seasonal_diff(visitors, 7) OVER w AS wow_change
+FROM daily_traffic
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ---
@@ -380,16 +443,19 @@ Detects outliers using the **IQR method**. Values below Q1 - 1.5*IQR or above Q3
 ```sql
 -- Add outlier flags
 SELECT id, value,
-       stat_outliers_iqr(value) AS is_outlier
-FROM measurements;
+       stat_outliers_iqr(value) OVER w AS is_outlier
+FROM measurements
+WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY id;
 
 -- Mean excluding outliers
 SELECT stat_mean(value) AS mean_without_outliers
 FROM (
-    SELECT value
+    SELECT value, stat_outliers_iqr(value) OVER w AS is_outlier
     FROM measurements
-    WHERE stat_outliers_iqr(value) = 0.0
-);
+    WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+)
+WHERE is_outlier = 0.0;
 ```
 
 ---
@@ -402,8 +468,10 @@ Detects outliers using the **Z-score method**. Values with |z| > 3 are flagged a
 
 ```sql
 SELECT id, value,
-       stat_outliers_zscore(value) AS is_outlier
-FROM measurements;
+       stat_outliers_zscore(value) OVER w AS is_outlier
+FROM measurements
+WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY id;
 ```
 
 ---
@@ -417,15 +485,19 @@ Detects outliers using the **modified Z-score method**. A robust method that use
 ```sql
 -- Robust outlier detection
 SELECT id, value,
-       stat_outliers_mzscore(value) AS is_outlier
-FROM measurements;
+       stat_outliers_mzscore(value) OVER w AS is_outlier
+FROM measurements
+WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY id;
 
 -- Comparing 3 methods
 SELECT id, value,
-       stat_outliers_iqr(value) AS iqr,
-       stat_outliers_zscore(value) AS zscore,
-       stat_outliers_mzscore(value) AS mzscore
-FROM measurements;
+       stat_outliers_iqr(value) OVER w AS iqr,
+       stat_outliers_zscore(value) OVER w AS zscore,
+       stat_outliers_mzscore(value) OVER w AS mzscore
+FROM measurements
+WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY id;
 ```
 
 ---
@@ -445,13 +517,17 @@ Performs **winsorization** (tail clipping). Clips extreme values at the specifie
 ```sql
 -- Winsorize at the 5th percentile
 SELECT id, value,
-       stat_winsorize(value, 5) AS winsorized
-FROM measurements;
+       stat_winsorize(value, 5) OVER w AS winsorized
+FROM measurements
+WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY id;
 
 -- Statistics after winsorization
 SELECT stat_mean(w) AS winsorized_mean
 FROM (
-    SELECT stat_winsorize(value, 10) AS w FROM measurements
+    SELECT stat_winsorize(value, 10) OVER win AS w
+    FROM measurements
+    WINDOW win AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
 );
 ```
 

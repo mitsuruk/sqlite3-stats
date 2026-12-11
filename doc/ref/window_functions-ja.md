@@ -2,6 +2,20 @@
 
 全行スキャン型のウィンドウ関数。各行に対して1つの値を返す。`GROUP BY` は使用せず、ウィンドウフレーム内で計算を行う。
 
+行の順序を指定し、パーティション全体を範囲とする `OVER` 句を付けて呼び出す。
+例では SQLite の `WINDOW` 句でこのウィンドウに名前を付けている:
+
+```sql
+SELECT date, stat_rolling_mean(price, 3) OVER w
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
+```
+
+`OVER` を付けないと集約関数として動き、1 行だけを返す。
+`OVER ()` では SQLite が先頭行の値を全行に使い回す
+([多重比較補正](#多重比較補正)を参照)。
+
 ← [関数リファレンス](../function_reference-ja.md) に戻る
 
 ---
@@ -27,13 +41,17 @@
 ```sql
 -- 3日間のローリング平均
 SELECT date, price,
-       stat_rolling_mean(price, 3) AS rolling_avg
-FROM stock_prices;
+       stat_rolling_mean(price, 3) OVER w AS rolling_avg
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 
 -- 7日間移動平均で平滑化
 SELECT timestamp, value,
-       stat_rolling_mean(value, 7) AS smoothed
-FROM sensor_data;
+       stat_rolling_mean(value, 7) OVER w AS smoothed
+FROM sensor_data
+WINDOW w AS (ORDER BY timestamp ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY timestamp;
 ```
 
 ---
@@ -46,8 +64,10 @@ FROM sensor_data;
 
 ```sql
 SELECT date, price,
-       stat_rolling_std(price, 5) AS rolling_volatility
-FROM stock_prices;
+       stat_rolling_std(price, 5) OVER w AS rolling_volatility
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ---
@@ -60,8 +80,10 @@ FROM stock_prices;
 
 ```sql
 SELECT date, price,
-       stat_rolling_min(price, 20) AS min_20d
-FROM stock_prices;
+       stat_rolling_min(price, 20) OVER w AS min_20d
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ---
@@ -74,8 +96,10 @@ FROM stock_prices;
 
 ```sql
 SELECT date, price,
-       stat_rolling_max(price, 20) AS max_20d
-FROM stock_prices;
+       stat_rolling_max(price, 20) OVER w AS max_20d
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ---
@@ -89,8 +113,10 @@ FROM stock_prices;
 ```sql
 -- 7日間の累計売上
 SELECT date, sales,
-       stat_rolling_sum(sales, 7) AS weekly_total
-FROM daily_sales;
+       stat_rolling_sum(sales, 7) OVER w AS weekly_total
+FROM daily_sales
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ---
@@ -109,8 +135,10 @@ statcpp 0.8.0 より前は `Inf` の後だけ異なり、
 
 ```sql
 SELECT date, close_price,
-       stat_moving_avg(close_price, 20) AS sma_20
-FROM stocks;
+       stat_moving_avg(close_price, 20) OVER w AS sma_20
+FROM stocks
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ---
@@ -130,14 +158,18 @@ $$\text{EMA}_t = \alpha \cdot x_t + (1-\alpha) \cdot \text{EMA}_{t-1}, \quad \al
 ```sql
 -- 12日間 EMA（α = 2/13 ≈ 0.154）
 SELECT date, close_price,
-       stat_ema(close_price, 12) AS ema_12
-FROM stocks;
+       stat_ema(close_price, 12) OVER w AS ema_12
+FROM stocks
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 
 -- SMA と EMA の比較
 SELECT date, close_price,
-       stat_moving_avg(close_price, 20) AS sma_20,
-       stat_ema(close_price, 20) AS ema_20
-FROM stocks;
+       stat_moving_avg(close_price, 20) OVER w AS sma_20,
+       stat_ema(close_price, 20) OVER w AS ema_20
+FROM stocks
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ---
@@ -153,8 +185,10 @@ FROM stocks;
 ```sql
 -- 成績の順位付け
 SELECT name, score,
-       stat_rank(score) AS rank
-FROM students;
+       stat_rank(score) OVER w AS rank
+FROM students
+WINDOW w AS (ORDER BY name ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY name;
 ```
 
 ---
@@ -169,8 +203,10 @@ NULL 値を**非 NULL 値の平均**で補完する。
 
 ```sql
 SELECT id, value,
-       stat_fillna_mean(value) AS filled
-FROM measurements;
+       stat_fillna_mean(value) OVER w AS filled
+FROM measurements
+WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY id;
 ```
 
 ---
@@ -183,8 +219,10 @@ NULL 値を**非 NULL 値の中央値**で補完する。
 
 ```sql
 SELECT id, value,
-       stat_fillna_median(value) AS filled
-FROM measurements;
+       stat_fillna_median(value) OVER w AS filled
+FROM measurements
+WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY id;
 ```
 
 ---
@@ -198,8 +236,10 @@ NULL 値を**直前の非 NULL 値**で補完する（前方補完）。先頭�
 ```sql
 -- 時系列データの前方補完
 SELECT timestamp, sensor_value,
-       stat_fillna_ffill(sensor_value) AS filled
-FROM sensor_data;
+       stat_fillna_ffill(sensor_value) OVER w AS filled
+FROM sensor_data
+WINDOW w AS (ORDER BY timestamp ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY timestamp;
 ```
 
 ---
@@ -212,8 +252,10 @@ NULL 値を**直後の非 NULL 値**で補完する（後方補完）。末尾�
 
 ```sql
 SELECT timestamp, sensor_value,
-       stat_fillna_bfill(sensor_value) AS filled
-FROM sensor_data;
+       stat_fillna_bfill(sensor_value) OVER w AS filled
+FROM sensor_data
+WINDOW w AS (ORDER BY timestamp ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY timestamp;
 ```
 
 ---
@@ -227,8 +269,10 @@ NULL 値を**線形補間**で補完する。前後の非 NULL 値の間を線�
 ```sql
 -- 時系列の欠損値を線形補間
 SELECT timestamp, temperature,
-       stat_fillna_interp(temperature) AS interpolated
-FROM hourly_data;
+       stat_fillna_interp(temperature) OVER w AS interpolated
+FROM hourly_data
+WINDOW w AS (ORDER BY timestamp ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY timestamp;
 ```
 
 ---
@@ -237,16 +281,20 @@ FROM hourly_data;
 
 ### stat_label_encode
 
-値を**ラベルエンコーディング**する。ユニーク値をソートし、0 から順に整数を割り当てる。
+値を**ラベルエンコーディング**する。異なる値に、最初に現れた順(ウィンドウの `ORDER BY` の順)に
+0 から整数を割り当てる。
+引数は数値である。文字列は 0 として読まれるため、文字列のカテゴリは先に数値に置き換えること。
 
 **構文**: `stat_label_encode(column)`
 
 ```sql
--- カテゴリ値を数値化
-SELECT id, color,
-       stat_label_encode(color) AS encoded
-FROM products;
--- color=blue → 0, green → 1, red → 2（ソート順）
+-- カテゴリのコードに番号を振る
+SELECT id, region_code,
+       stat_label_encode(region_code) OVER w AS encoded
+FROM products
+WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY id;
+-- region_code = 30, 10, 20, 30 → 0, 1, 2, 0(最初に現れた順)
 ```
 
 ---
@@ -264,8 +312,10 @@ FROM products;
 ```sql
 -- 年齢を5つのビンに分類
 SELECT name, age,
-       stat_bin_width(age, 5) AS age_group
-FROM customers;
+       stat_bin_width(age, 5) OVER w AS age_group
+FROM customers
+WINDOW w AS (ORDER BY name ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY name;
 ```
 
 ---
@@ -289,8 +339,10 @@ statcpp 0.8.0 より前は不足分がすべて末尾のビンに寄っていた
 ```sql
 -- 4分位に基づくビニング
 SELECT name, income,
-       stat_bin_freq(income, 4) AS income_quartile
-FROM households;
+       stat_bin_freq(income, 4) OVER w AS income_quartile
+FROM households
+WINDOW w AS (ORDER BY name ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY name;
 ```
 
 ---
@@ -310,9 +362,11 @@ FROM households;
 ```sql
 -- 1期前の値を取得
 SELECT date, price,
-       stat_lag(price, 1) AS prev_price,
-       price - stat_lag(price, 1) AS price_change
-FROM stock_prices;
+       stat_lag(price, 1) OVER w AS prev_price,
+       price - stat_lag(price, 1) OVER w AS price_change
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ---
@@ -330,13 +384,17 @@ FROM stock_prices;
 ```sql
 -- 1次差分（前日比）
 SELECT date, price,
-       stat_diff(price, 1) AS daily_change
-FROM stock_prices;
+       stat_diff(price, 1) OVER w AS daily_change
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 
 -- 2次差分（加速度）
 SELECT date, value,
-       stat_diff(value, 2) AS acceleration
-FROM time_series;
+       stat_diff(value, 2) OVER w AS acceleration
+FROM time_series
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ---
@@ -354,13 +412,17 @@ FROM time_series;
 ```sql
 -- 前年同月比（月次データ、周期12）
 SELECT month, sales,
-       stat_seasonal_diff(sales, 12) AS yoy_change
-FROM monthly_sales;
+       stat_seasonal_diff(sales, 12) OVER w AS yoy_change
+FROM monthly_sales
+WINDOW w AS (ORDER BY month ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY month;
 
 -- 前週同曜日比（日次データ、周期7）
 SELECT date, visitors,
-       stat_seasonal_diff(visitors, 7) AS wow_change
-FROM daily_traffic;
+       stat_seasonal_diff(visitors, 7) OVER w AS wow_change
+FROM daily_traffic
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ---
@@ -376,16 +438,19 @@ FROM daily_traffic;
 ```sql
 -- 外れ値フラグの付与
 SELECT id, value,
-       stat_outliers_iqr(value) AS is_outlier
-FROM measurements;
+       stat_outliers_iqr(value) OVER w AS is_outlier
+FROM measurements
+WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY id;
 
 -- 外れ値を除外した平均
 SELECT stat_mean(value) AS mean_without_outliers
 FROM (
-    SELECT value
+    SELECT value, stat_outliers_iqr(value) OVER w AS is_outlier
     FROM measurements
-    WHERE stat_outliers_iqr(value) = 0.0
-);
+    WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+)
+WHERE is_outlier = 0.0;
 ```
 
 ---
@@ -398,8 +463,10 @@ FROM (
 
 ```sql
 SELECT id, value,
-       stat_outliers_zscore(value) AS is_outlier
-FROM measurements;
+       stat_outliers_zscore(value) OVER w AS is_outlier
+FROM measurements
+WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY id;
 ```
 
 ---
@@ -413,15 +480,19 @@ FROM measurements;
 ```sql
 -- ロバストな外れ値検出
 SELECT id, value,
-       stat_outliers_mzscore(value) AS is_outlier
-FROM measurements;
+       stat_outliers_mzscore(value) OVER w AS is_outlier
+FROM measurements
+WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY id;
 
 -- 3手法の比較
 SELECT id, value,
-       stat_outliers_iqr(value) AS iqr,
-       stat_outliers_zscore(value) AS zscore,
-       stat_outliers_mzscore(value) AS mzscore
-FROM measurements;
+       stat_outliers_iqr(value) OVER w AS iqr,
+       stat_outliers_zscore(value) OVER w AS zscore,
+       stat_outliers_mzscore(value) OVER w AS mzscore
+FROM measurements
+WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY id;
 ```
 
 ---
@@ -441,13 +512,17 @@ FROM measurements;
 ```sql
 -- 5パーセンタイルでウィンザライズ
 SELECT id, value,
-       stat_winsorize(value, 5) AS winsorized
-FROM measurements;
+       stat_winsorize(value, 5) OVER w AS winsorized
+FROM measurements
+WINDOW w AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY id;
 
 -- ウィンザライズ後の統計量
 SELECT stat_mean(w) AS winsorized_mean
 FROM (
-    SELECT stat_winsorize(value, 10) AS w FROM measurements
+    SELECT stat_winsorize(value, 10) OVER win AS w
+    FROM measurements
+    WINDOW win AS (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
 );
 ```
 
