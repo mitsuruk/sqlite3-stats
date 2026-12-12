@@ -60,6 +60,8 @@ This project follows [Semantic Versioning](https://semver.org/).
   `ubuntu-latest` moved to 26.04, whose Google Test package (1.17.0) is built
   by a newer GCC and does not link with the CI's g++-13 (undefined
   `__cxa_call_terminate`).
+- **CI can be started by hand** (`workflow_dispatch`), from the Actions tab or
+  with `gh workflow run CI`, as in DuckDB-stats.
 - **A `NULL` argument or parameter now gives `NULL`, as in SQL**: SQLite reads
   `NULL` as 0 through `sqlite3_value_double()`, so `stat_normal_cdf(NULL)`
   returned 0.5, `stat_percentile(v, NULL)` the minimum and
