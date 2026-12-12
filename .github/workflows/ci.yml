@@ -16,7 +16,9 @@ jobs:
             compiler: clang
             cc: clang
             cxx: clang++
-          - os: ubuntu-latest
+          # Pinned: on ubuntu-latest (now 26.04) apt's Google Test is built by a newer
+          # GCC and does not link with g++-13 (undefined __cxa_call_terminate)
+          - os: ubuntu-24.04
             compiler: gcc
             cc: gcc-13
             cxx: g++-13

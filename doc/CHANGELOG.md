@@ -52,10 +52,14 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- **CI runs the Google Test suite** on `macos-latest` and `ubuntu-latest`
+- **CI runs the Google Test suite** on `macos-latest` and `ubuntu-24.04`
   (`-DSTAT_TESTS=ON`, then `ctest`), after `a.out`. It ran only `a.out` before,
   so the GCC failures fixed by statcpp v0.8.1 went unnoticed. Windows (MSVC)
   still runs only `a.out`, since the suite is not built on MSVC.
+- **CI pins the Ubuntu runner to `ubuntu-24.04`** instead of `ubuntu-latest`.
+  `ubuntu-latest` moved to 26.04, whose Google Test package (1.17.0) is built
+  by a newer GCC and does not link with the CI's g++-13 (undefined
+  `__cxa_call_terminate`).
 - **A `NULL` argument or parameter now gives `NULL`, as in SQL**: SQLite reads
   `NULL` as 0 through `sqlite3_value_double()`, so `stat_normal_cdf(NULL)`
   returned 0.5, `stat_percentile(v, NULL)` the minimum and

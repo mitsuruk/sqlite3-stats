@@ -279,7 +279,7 @@ sqlite3-stats は **statcpp ファミリー** の一部です。用途に応じ�
 - macOS + Apple Clang 21.0.0
 - Ubuntu + GCC 13
 - Windows 11 (ARM64, Parallels) + MSVC 19.x (Visual Studio 2026 Community)
-- CI (GitHub Actions): `macos-latest` と `ubuntu-latest` で `a.out` と
+- CI (GitHub Actions): `macos-latest` と `ubuntu-24.04` で `a.out` と
   Google Test を, `windows-latest` で `a.out` を実行する
 
 **必要な SQLite のバージョン**: 3.25.0 以上. 本拡張が使うウィンドウ関数の API
