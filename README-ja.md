@@ -276,8 +276,8 @@ sqlite3-stats は **statcpp ファミリー** の一部です。用途に応じ�
 
 ## 動作確認環境
 
-- macOS + Apple Clang 21.0.0
-- Ubuntu + GCC 13
+- macOS + Apple clang version 21.0.0 (clang-2100.4.1.1)
+- Ubuntu 24.04 g++-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
 - Windows 11 (ARM64, Parallels) + MSVC 19.x (Visual Studio 2026 Community)
 - CI (GitHub Actions): `macos-latest` と `ubuntu-24.04` で `a.out` と
   Google Test を, `windows-latest` で `a.out` を実行する
@@ -309,12 +309,21 @@ macOS で確認した SQLite のバージョン (2026-12-11):
 
 ## 謝辞
 
-このプロジェクトの開発には以下のツールと AI アシスタントを活用しています:
+このプロジェクトの開発には以下のツールを活用しています:
 
 - **[statcpp](https://github.com/mitsuruk/statcpp)** — C++17 ヘッダーオンリー統計ライブラリ（390 関数）
-- **Claude Code for VS Code (Opus 4.5/4.6)** — 初期のテストコードは Claude が生成しました.　また,ドキュメント,コード内のコメント,変数名の英語も Claude 訂正案を作成しています
-- **OpenAI ChatGPT 5.2** — ドキュメントレビュー
-- **LM Studio google/gemma-2-27b** — ドキュメントレビュー
+
+英語を母語としないため, 次の用途で AI ツールを使いました.
+
+- **Claude Code for VS Code Opus 5.5 Medium**
+- **OpenAI ChatGPT 6.2 Sol**
+
+用途:
+
+- 長い英文 (ドキュメントやコメント) の添削と, 日本語版から英語版への訳し漏れのチェック
+- 適切な関数名, 変数名の候補の提案
+- Google Test のテストコードのテンプレート作成. エッジケースなどのテストは手で追加しています
+- API仕様変更に伴うサンプルコードのリファクタリング項目のリストアップ
 
 ---
 

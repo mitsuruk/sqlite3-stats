@@ -344,6 +344,15 @@ This project follows [Semantic Versioning](https://semver.org/).
 - **`cmake/statcpp.cmake`, `README.md`, `README-ja.md`, `doc/index.md`**: Corrected the statcpp
   function count from 524 to 386, matching the count published upstream in statcpp 0.4.0. The 249
   SQL functions this extension exposes are unchanged.
+- **Tested environments** (`README.md` / `README-ja.md`): The macOS and Ubuntu
+  entries now give the full compiler versions, Apple clang 21.0.0 (clang-2100.4.1.1)
+  and Ubuntu 24.04 g++-13 13.3.0 (previously "Ubuntu + GCC 13"). The Windows entry
+  is unchanged.
+- **Acknowledgments** (`README.md` / `README-ja.md`): Rewrote the description of
+  AI use. It now names Claude Code for VS Code Opus 5.5 Medium and OpenAI
+  ChatGPT 6.2 Sol and lists what they were used for. The Claude Code Opus
+  4.5/4.6, ChatGPT 5.2 and LM Studio gemma-2-27b entries were removed; the
+  statcpp entry is kept.
 
 ### Added
 

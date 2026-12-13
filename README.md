@@ -277,8 +277,8 @@ sqlite3-stats is part of the **statcpp family**. Choose the one that fits your u
 
 ## Tested Environments
 
-- macOS + Apple Clang 21.0.0
-- Ubuntu + GCC 13
+- macOS + Apple clang version 21.0.0 (clang-2100.4.1.1)
+- Ubuntu 24.04 g++-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
 - Windows 11 (ARM64, Parallels) + MSVC 19.x (Visual Studio 2026 Community)
 - CI (GitHub Actions): `macos-latest` and `ubuntu-24.04` run `a.out` and the
   Google Test suite; `windows-latest` runs `a.out`
@@ -313,12 +313,26 @@ This project is licensed under the MIT License.
 
 ## Acknowledgments
 
-This project uses the following tools and AI assistants:
+This project uses the following tools:
 
 - **[statcpp](https://github.com/mitsuruk/statcpp)** — C++17 header-only statistics library (390 functions)
-- **Claude Code for VS Code (Opus 4.5/4.6)** — Claude generated the initial test code. Claude also suggested corrections to the English in the documentation, code comments, and variable names.
-- **OpenAI ChatGPT 5.2** — Documentation review
-- **LM Studio google/gemma-2-27b** — Documentation review
+
+English is not my native language, so I used AI tools for the following
+purposes.
+
+- **Claude Code for VS Code Opus 5.5 Medium**
+- **OpenAI ChatGPT 6.2 Sol**
+
+Uses:
+
+- Proofreading long English text (documentation and comments), and checking
+  the English version for passages missed in translation from the Japanese
+  version
+- Suggesting candidate names for functions and variables
+- Creating templates for the Google Test code. Tests for edge cases and
+  similar cases were added by hand
+- Listing the refactoring items for the sample code that followed API
+  specification changes
 
 ---
 
