@@ -180,7 +180,18 @@ sqlite3StatisticalLibrary/
 
 #### ウィンドウ関数（26関数）
 
-ウィンドウ関数は全行スキャン型で実装されている。各行に対して1つの値を返す。`OVER()` 句なしでも使用可能。
+ウィンドウ関数は全行スキャン型で実装されている。各行に対して1つの値を返す。
+行の順序を指定し、パーティション全体を範囲とする `OVER` 句を付けて呼び出す:
+
+```sql
+SELECT date, stat_rolling_mean(price, 3) OVER w
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
+```
+
+`OVER` を付けないと集約関数として動き、1 行だけを返す。
+`OVER ()` では SQLite が先頭行の値を全行に使い回す。
 
 | 関数 | 引数 | 戻り値 | 説明 |
 |---|---|---|---|

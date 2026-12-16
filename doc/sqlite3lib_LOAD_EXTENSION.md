@@ -182,7 +182,18 @@ delegating the statistical computation logic to statcpp.
 
 #### Window Functions (26 functions)
 
-Window functions are implemented using a full-scan approach. Each row returns a single value. Can also be used without an `OVER()` clause.
+Window functions are implemented using a full-scan approach. Each row returns a single value.
+Call them with an `OVER` clause that orders the rows and spans the whole partition:
+
+```sql
+SELECT date, stat_rolling_mean(price, 3) OVER w
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
+```
+
+Without `OVER` the function runs as an aggregate and returns a single row.
+With `OVER ()` SQLite reuses the first row's value for every row.
 
 | Function | Arguments | Return | Description |
 |---|---|---|---|
