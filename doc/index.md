@@ -7,7 +7,7 @@ A loadable extension that adds **258 statistical functions** to SQLite3.
 sqlite3-stats (formerly sqlite3StatisticalLibrary) is a SQLite3 loadable extension that provides 258 statistical functions callable directly from SQL. Built on [statcpp](https://github.com/mitsuruk/statcpp) (a C++17 header-only statistics library with 390 functions), this extension exposes a curated subset of statistical capabilities as native SQL functions.
 
 All 258 functions are verified by 266 integration tests
-and 472 Google Test automated tests.
+and 481 Google Test automated tests.
 
 ### Key Features
 

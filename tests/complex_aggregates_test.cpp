@@ -857,6 +857,139 @@ TEST_F(ComplexAggregates, DunnettAcceptsAllArities) {
 }
 
 // =====================================================================
+// Text labels in label columns
+//
+// Before text labels were supported, a label column was read with
+// sqlite3_value_double(), so every text label became 0.0: the group functions
+// returned NULL, stat_contingency_table returned a 1x1 table and
+// stat_chisq_independence raised an error.
+// =====================================================================
+
+/// @brief Create three groups labelled both by number (1, 2, 3) and by text
+///        ('ctl', 'drugA', 'drugB'), so that both label orders agree
+static void create_text_label_table(sqlite3* db) {
+    exec_sql(db, "CREATE TABLE gl(val REAL, num INT, txt TEXT)");
+    exec_sql(db,
+        "INSERT INTO gl VALUES "
+        "(10,1,'ctl'),(12,1,'ctl'),(14,1,'ctl'),(11,1,'ctl'),(13,1,'ctl'),"
+        "(20,2,'drugA'),(30,2,'drugA'),(15,2,'drugA'),(25,2,'drugA'),(40,2,'drugA'),"
+        "(15,3,'drugB'),(17,3,'drugB'),(16,3,'drugB'),(18,3,'drugB'),(14,3,'drugB')");
+}
+
+/// @brief Normal case: every group-column function gives the same result for
+///        text labels as for the equivalent numeric labels (and not NULL)
+TEST_F(ComplexAggregates, GroupFunctionsAcceptTextLabels) {
+    create_text_label_table(db_);
+    // {function, trailing arguments after the group column}
+    const std::pair<const char*, const char*> calls[] = {
+        {"stat_anova1", ""},
+        {"stat_kruskal_wallis", ""},
+        {"stat_levene", ""},
+        {"stat_bartlett", ""},
+        {"stat_cohens_f", ""},
+        {"stat_tukey_hsd", ", 0.05"},
+        {"stat_bonferroni_posthoc", ", 0.05"},
+        {"stat_scheffe_posthoc", ", 0.05"},
+        {"stat_dunnett_posthoc", ", 0, 0.05"},
+    };
+    for (const auto& call : calls) {
+        const std::string by_text = std::string(call.first) + "(val, txt" + call.second + ")";
+        const std::string by_num = std::string(call.first) + "(val, num" + call.second + ")";
+        const std::string is_null_sql = "SELECT " + by_text + " FROM gl";
+        EXPECT_FALSE(query_is_null(db_, is_null_sql.c_str())) << by_text;
+        const std::string same_sql = "SELECT " + by_text + " = " + by_num + " FROM gl";
+        EXPECT_EQ(query_int(db_, same_sql.c_str()), 1) << by_text;
+    }
+}
+
+/// @brief Normal case: text labels are numbered in ascending order, not in the
+///        order the rows arrive, so the Dunnett control index 0 is the smallest label
+TEST_F(ComplexAggregates, TextLabelsAreOrderedAscending) {
+    exec_sql(db_, "CREATE TABLE gord(val REAL, txt TEXT, num INT)");
+    // Rows of 'b' come first; 'a' must still be group 0
+    exec_sql(db_,
+        "INSERT INTO gord VALUES "
+        "(20,'b',2),(30,'b',2),(15,'b',2),(25,'b',2),"
+        "(10,'a',1),(12,'a',1),(14,'a',1),(11,'a',1),"
+        "(15,'c',3),(17,'c',3),(16,'c',3),(18,'c',3)");
+    EXPECT_EQ(query_int(db_,
+        "SELECT stat_dunnett_posthoc(val, txt, 0) = stat_dunnett_posthoc(val, num, 0) FROM gord"), 1);
+    EXPECT_EQ(query_int(db_,
+        "SELECT stat_tukey_hsd(val, txt) = stat_tukey_hsd(val, num) FROM gord"), 1);
+}
+
+/// @brief Edge case: mixed labels follow SQLite's order: numbers (compared as numbers,
+///        so 2 < 10) come before text
+TEST_F(ComplexAggregates, MixedLabelsFollowSqliteOrder) {
+    exec_sql(db_, "CREATE TABLE gmix(val REAL, lbl, num INT)");
+    exec_sql(db_,
+        "INSERT INTO gmix VALUES "
+        "(10,2,1),(12,2,1),(14,2,1),(11,2,1),"
+        "(20,10,2),(30,10,2),(15,10,2),(25,10,2),"
+        "(15,'x',3),(17,'x',3),(16,'x',3),(18,'x',3)");
+    EXPECT_EQ(query_int(db_,
+        "SELECT stat_dunnett_posthoc(val, lbl, 0) = stat_dunnett_posthoc(val, num, 0) FROM gmix"), 1);
+}
+
+/// @brief Edge case: blob labels are accepted as well (they sort after text)
+TEST_F(ComplexAggregates, BlobLabelsAreAccepted) {
+    create_text_label_table(db_);
+    EXPECT_EQ(query_int(db_,
+        "SELECT stat_anova1(val, CAST(txt AS BLOB)) = stat_anova1(val, num) FROM gl"), 1);
+}
+
+/// @brief Error case: rows whose text label is NULL are skipped
+TEST_F(ComplexAggregates, TextLabelsSkipNulls) {
+    create_text_label_table(db_);
+    const std::string before = query_text(db_, "SELECT stat_anova1(val, txt) FROM gl");
+    exec_sql(db_, "INSERT INTO gl VALUES (999, 1, NULL)");
+    EXPECT_EQ(query_text(db_, "SELECT stat_anova1(val, txt) FROM gl"), before);
+}
+
+/// @brief Error case: a single text label is one group, so the result is NULL
+TEST_F(ComplexAggregates, SingleTextLabelIsOneGroup) {
+    create_text_label_table(db_);
+    EXPECT_TRUE(query_is_null(db_, "SELECT stat_anova1(val, 'same') FROM gl"));
+}
+
+/// @brief Normal case: stratified sampling draws from each text-labelled stratum
+TEST_F(ComplexAggregates, StratifiedSampleTextLabels) {
+    create_text_label_table(db_);
+    EXPECT_NEAR(query_double(db_,
+        "SELECT json_array_length(stat_stratified_sample(val, txt, 1.0)) FROM gl"), 15.0, 1e-9);
+    // 5 rows per stratum; a ratio of 0.4 gives 2 per stratum = 6 in total
+    EXPECT_NEAR(query_double(db_,
+        "SELECT json_array_length(stat_stratified_sample(val, txt, 0.4)) FROM gl"), 6.0, 1e-9);
+}
+
+/// @brief Create a 2x2 table of text categories with numeric twins
+static void create_text_category_table(sqlite3* db) {
+    exec_sql(db, "CREATE TABLE cat(g TEXT, p TEXT, gn INT, pn INT)");
+    exec_sql(db,
+        "INSERT INTO cat VALUES "
+        "('M','x',1,1),('M','x',1,1),('M','y',1,2),('F','y',2,2),"
+        "('F','y',2,2),('F','x',2,1),('M','x',1,1),('F','y',2,2)");
+}
+
+/// @brief Normal case: a contingency table of text categories counts each pair
+///        (it was a 1x1 table of every row before)
+TEST_F(ComplexAggregates, ContingencyTableTextLabels) {
+    create_text_category_table(db_);
+    EXPECT_EQ(query_text(db_, "SELECT stat_contingency_table(g, p) FROM cat"),
+              "{\"table\":[[3,1],[1,3]],\"total\":8}");
+    EXPECT_EQ(query_int(db_,
+        "SELECT stat_contingency_table(g, p) = stat_contingency_table(gn, pn) FROM cat"), 1);
+}
+
+/// @brief Normal case: the chi-squared independence test accepts text categories
+///        (it raised "need at least 2 rows" before)
+TEST_F(ComplexAggregates, ChisqIndependenceTextLabels) {
+    create_text_category_table(db_);
+    EXPECT_EQ(query_int(db_,
+        "SELECT stat_chisq_independence(g, p) = stat_chisq_independence(gn, pn) FROM cat"), 1);
+}
+
+// =====================================================================
 // Results changed by statcpp 0.6.0 - 0.8.0
 // =====================================================================
 

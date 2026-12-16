@@ -659,10 +659,145 @@ static std::string calc_bootstrap_stddev(const std::vector<double>& v,
 }
 
 // ===========================================================================
+// Label columns
+//
+// Some two-column functions treat a column as categorical labels: the group
+// column of stat_anova1 and the other group-column tests, or both columns of
+// stat_contingency_table and stat_chisq_independence. SQLite stores such
+// labels as numbers or as text, so a label column cannot be read with
+// sqlite3_value_double() alone: every text label would become 0.0 and all
+// rows would fall into one group.
+//
+// A label column is therefore also kept as LabelKey values, and xFinal turns
+// them into numeric codes just before the statistic is computed:
+//   - every label numeric: the codes are the numbers themselves, so the
+//     results are exactly those of the numeric-only implementation
+//   - any text or blob label: the distinct labels are sorted in SQLite's
+//     order (numbers, then text, then blobs; text and blobs compare byte by
+//     byte) and numbered 0, 1, 2, ...
+// Either way ascending codes follow ascending labels, which is the group order
+// the documentation promises (the control index of stat_dunnett_posthoc
+// counts in this order).
+// ===========================================================================
+
+/**
+ * @brief Which columns of a two-column aggregate hold categorical labels.
+ */
+enum class LabelColumns {
+    kNone,    ///< Both columns are numeric data
+    kSecond,  ///< The second column is a group label
+    kBoth,    ///< Both columns are labels (contingency tables)
+};
+
+/**
+ * @brief One label value, ordered the way SQLite orders values.
+ */
+struct LabelKey {
+    int type_rank = 0;    ///< 0 = number, 1 = text, 2 = blob (SQLite sort order)
+    double number = 0.0;  ///< The value when type_rank == 0
+    std::string bytes;    ///< The text or blob bytes when type_rank != 0
+
+    /**
+     * @brief Strict weak order: numbers, then text, then blobs.
+     *
+     * std::string compares bytes as unsigned char, like memcmp() and like
+     * SQLite's BINARY collation.
+     */
+    bool operator<(const LabelKey& other) const {
+        if (type_rank != other.type_rank) return type_rank < other.type_rank;
+        if (type_rank == 0) return number < other.number;
+        return bytes < other.bytes;
+    }
+};
+
+/**
+ * @brief Read a non-NULL SQL value as a label.
+ * @param value The SQL value (the caller has already skipped NULL)
+ * @return The label, keeping text and blobs as their bytes
+ */
+static LabelKey read_label(sqlite3_value* value) {
+    LabelKey key;
+    const int type = sqlite3_value_type(value);
+    if (type == SQLITE_TEXT || type == SQLITE_BLOB) {
+        key.type_rank = (type == SQLITE_TEXT) ? 1 : 2;
+        // Fetch the pointer before the size, as the SQLite documentation advises
+        const void* data = (type == SQLITE_TEXT)
+            ? static_cast<const void*>(sqlite3_value_text(value))
+            : sqlite3_value_blob(value);
+        const int size = sqlite3_value_bytes(value);
+        if (data != nullptr && size > 0) {
+            key.bytes.assign(static_cast<const char*>(data),
+                             static_cast<std::size_t>(size));
+        }
+    } else {
+        key.number = sqlite3_value_double(value);
+    }
+    return key;
+}
+
+/**
+ * @brief Turn labels into numeric codes whose order follows the label order.
+ * @param labels The labels of one column, one per row
+ * @return The numbers themselves when every label is numeric; otherwise
+ *         0, 1, 2, ... in ascending label order
+ */
+static std::vector<double> encode_labels(const std::vector<LabelKey>& labels) {
+    std::vector<double> codes;
+    codes.reserve(labels.size());
+    const bool all_numeric = std::all_of(
+        labels.begin(), labels.end(),
+        [](const LabelKey& key) { return key.type_rank == 0; });
+    if (all_numeric) {
+        for (const auto& key : labels) codes.push_back(key.number);
+        return codes;
+    }
+    std::map<LabelKey, double> code_of;
+    for (const auto& key : labels) code_of.emplace(key, 0.0);
+    double next_code = 0.0;
+    for (auto& entry : code_of) {
+        entry.second = next_code;
+        next_code += 1.0;
+    }
+    for (const auto& key : labels) codes.push_back(code_of.find(key)->second);
+    return codes;
+}
+
+/**
+ * @brief Keep the labels of one row (called from xStep after xs and ys).
+ * @tparam Labels Which columns are labels
+ * @tparam State A state with x_labels and y_labels
+ */
+template <LabelColumns Labels, typename State>
+static void append_labels(State* state, sqlite3_value** argv) {
+    if constexpr (Labels == LabelColumns::kBoth) {
+        state->x_labels.push_back(read_label(argv[0]));
+    }
+    if constexpr (Labels != LabelColumns::kNone) {
+        state->y_labels.push_back(read_label(argv[1]));
+    }
+}
+
+/**
+ * @brief Replace xs and ys of the label columns by their codes (called in xFinal).
+ * @tparam Labels Which columns are labels
+ * @tparam State A state with xs, ys, x_labels and y_labels
+ */
+template <LabelColumns Labels, typename State>
+static void resolve_labels(State* state) {
+    if constexpr (Labels == LabelColumns::kBoth) {
+        state->xs = encode_labels(state->x_labels);
+    }
+    if constexpr (Labels != LabelColumns::kNone) {
+        state->ys = encode_labels(state->y_labels);
+    }
+}
+
+// ===========================================================================
 // Template C — TwoColumnAggregate
 //
 // Collects (x, y) pairs via xStep, computes a statistic in xFinal.
 // If either x or y is NULL for a row, that row is skipped.
+// Labels selects the columns read as categorical labels (see above).
 //
 // Func signature: double(const std::vector<double>&, const std::vector<double>&)
 // ===========================================================================
@@ -670,9 +805,12 @@ static std::string calc_bootstrap_stddev(const std::vector<double>& v,
 struct TwoColumnState {
     std::vector<double> xs;
     std::vector<double> ys;
+    std::vector<LabelKey> x_labels;  ///< Filled only when x is a label column
+    std::vector<LabelKey> y_labels;  ///< Filled only when y is a label column
 };
 
-template <double (*Func)(const std::vector<double>&, const std::vector<double>&)>
+template <double (*Func)(const std::vector<double>&, const std::vector<double>&),
+          LabelColumns Labels = LabelColumns::kNone>
 class TwoColumnAggregate {
 public:
     static void xStep(sqlite3_context* ctx, int /*argc*/, sqlite3_value** argv) {
@@ -683,6 +821,7 @@ public:
             if (!state) return;
             state->xs.push_back(sqlite3_value_double(argv[0]));
             state->ys.push_back(sqlite3_value_double(argv[1]));
+            append_labels<Labels>(state, argv);
         });
     }
 
@@ -696,6 +835,7 @@ public:
             return;
         }
         invoke_guarded(ctx, [&] {
+            resolve_labels<Labels>(*pp);
             double result = Func((*pp)->xs, (*pp)->ys);
             if (std::isnan(result) || std::isinf(result)) {
                 sqlite3_result_null(ctx);
@@ -731,7 +871,8 @@ private:
 
 // --- C variant: returns JSON text ---
 
-template <std::string (*Func)(const std::vector<double>&, const std::vector<double>&)>
+template <std::string (*Func)(const std::vector<double>&, const std::vector<double>&),
+          LabelColumns Labels = LabelColumns::kNone>
 class TwoColumnAggregateText {
 public:
     static void xStep(sqlite3_context* ctx, int /*argc*/, sqlite3_value** argv) {
@@ -742,6 +883,7 @@ public:
             if (!state) return;
             state->xs.push_back(sqlite3_value_double(argv[0]));
             state->ys.push_back(sqlite3_value_double(argv[1]));
+            append_labels<Labels>(state, argv);
         });
     }
 
@@ -755,6 +897,7 @@ public:
             return;
         }
         invoke_guarded(ctx, [&] {
+            resolve_labels<Labels>(*pp);
             std::string result = Func((*pp)->xs, (*pp)->ys);
             if (result.empty()) {
                 sqlite3_result_null(ctx);
@@ -796,6 +939,8 @@ template <std::size_t NParams>
 struct TwoColumnParamState {
     std::vector<double> xs;
     std::vector<double> ys;
+    std::vector<LabelKey> x_labels;  ///< Filled only when x is a label column
+    std::vector<LabelKey> y_labels;  ///< Filled only when y is a label column
     std::array<double, NParams> params{};
     bool params_set = false;
     bool param_null = false;  // a parameter was NULL: the result is NULL (SQL convention)
@@ -887,7 +1032,8 @@ private:
 template <std::size_t NParams,
           std::string (*Func)(const std::vector<double>&,
                               const std::vector<double>&,
-                              const std::array<double, NParams>&)>
+                              const std::array<double, NParams>&),
+          LabelColumns Labels = LabelColumns::kNone>
 class TwoColumnParamAggregateText {
 public:
     using State = TwoColumnParamState<NParams>;
@@ -900,6 +1046,7 @@ public:
             if (!state) return;
             state->xs.push_back(sqlite3_value_double(argv[0]));
             state->ys.push_back(sqlite3_value_double(argv[1]));
+            append_labels<Labels>(state, argv);
             if (!state->params_set) {
                 for (std::size_t i = 0; i < NParams; ++i) {
                     if (static_cast<int>(i + 2) >= argc) continue;  // omitted: keep the default
@@ -928,6 +1075,7 @@ public:
             return;
         }
         invoke_guarded(ctx, [&] {
+            resolve_labels<Labels>(*pp);
             std::string result = Func((*pp)->xs, (*pp)->ys, (*pp)->params);
             if (result.empty()) {
                 sqlite3_result_null(ctx);
@@ -3488,30 +3636,34 @@ int sqlite3_ext_funcs_init(sqlite3* db, char** /*pzErrMsg*/,
     // Two-sample tests (two-column → JSON)
     rc |= TwoColumnAggregateText<calc_t_test2>::register_func(db, "stat_t_test2");
     rc |= TwoColumnAggregateText<calc_t_test_welch>::register_func(db, "stat_t_test_welch");
-    rc |= TwoColumnAggregateText<calc_chisq_independence>::register_func(db, "stat_chisq_independence");
+    rc |= TwoColumnAggregateText<calc_chisq_independence, LabelColumns::kBoth>::register_func(
+        db, "stat_chisq_independence");
     rc |= TwoColumnAggregateText<calc_f_test>::register_func(db, "stat_f_test");
     rc |= TwoColumnAggregateText<calc_mann_whitney>::register_func(db, "stat_mann_whitney");
 
     // ANOVA (two-column: value, group → JSON)
-    rc |= TwoColumnAggregateText<calc_anova1>::register_func(db, "stat_anova1");
+    rc |= TwoColumnAggregateText<calc_anova1, LabelColumns::kSecond>::register_func(db, "stat_anova1");
 
     // --- Group-column form: tests and post-hoc tests (9 functions) ---
-    rc |= TwoColumnAggregateText<calc_kruskal_wallis>::register_func(db, "stat_kruskal_wallis");
-    rc |= TwoColumnAggregateText<calc_levene>::register_func(db, "stat_levene");
-    rc |= TwoColumnAggregateText<calc_bartlett>::register_func(db, "stat_bartlett");
-    rc |= TwoColumnAggregate<calc_cohens_f>::register_func(db, "stat_cohens_f");
-    rc |= TwoColumnParamAggregateText<1, calc_tukey_hsd>::register_func(db, "stat_tukey_hsd");
-    rc |= TwoColumnParamAggregateText<1, calc_bonferroni_posthoc>::register_func(
+    rc |= TwoColumnAggregateText<calc_kruskal_wallis, LabelColumns::kSecond>::register_func(
+        db, "stat_kruskal_wallis");
+    rc |= TwoColumnAggregateText<calc_levene, LabelColumns::kSecond>::register_func(db, "stat_levene");
+    rc |= TwoColumnAggregateText<calc_bartlett, LabelColumns::kSecond>::register_func(db, "stat_bartlett");
+    rc |= TwoColumnAggregate<calc_cohens_f, LabelColumns::kSecond>::register_func(db, "stat_cohens_f");
+    rc |= TwoColumnParamAggregateText<1, calc_tukey_hsd, LabelColumns::kSecond>::register_func(
+        db, "stat_tukey_hsd");
+    rc |= TwoColumnParamAggregateText<1, calc_bonferroni_posthoc, LabelColumns::kSecond>::register_func(
         db, "stat_bonferroni_posthoc");
-    rc |= TwoColumnParamAggregateText<1, calc_scheffe_posthoc>::register_func(
+    rc |= TwoColumnParamAggregateText<1, calc_scheffe_posthoc, LabelColumns::kSecond>::register_func(
         db, "stat_scheffe_posthoc");
-    rc |= TwoColumnParamAggregateText<2, calc_dunnett_posthoc>::register_func(
+    rc |= TwoColumnParamAggregateText<2, calc_dunnett_posthoc, LabelColumns::kSecond>::register_func(
         db, "stat_dunnett_posthoc");
-    rc |= TwoColumnParamAggregateText<1, calc_stratified_sample>::register_func(
+    rc |= TwoColumnParamAggregateText<1, calc_stratified_sample, LabelColumns::kSecond>::register_func(
         db, "stat_stratified_sample");
 
     // Contingency table (two-column → JSON)
-    rc |= TwoColumnAggregateText<calc_contingency_table>::register_func(db, "stat_contingency_table");
+    rc |= TwoColumnAggregateText<calc_contingency_table, LabelColumns::kBoth>::register_func(
+        db, "stat_contingency_table");
 
     // Two-sample effect sizes
     rc |= TwoColumnAggregate<calc_cohens_d2>::register_func(db, "stat_cohens_d2");

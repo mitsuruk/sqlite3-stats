@@ -75,6 +75,18 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Text labels were read as 0**: the group column of `stat_anova1`,
+  `stat_kruskal_wallis`, `stat_levene`, `stat_bartlett`, `stat_cohens_f`,
+  `stat_tukey_hsd`, `stat_bonferroni_posthoc`, `stat_scheffe_posthoc`,
+  `stat_dunnett_posthoc` and `stat_stratified_sample`, and both columns of
+  `stat_contingency_table` and `stat_chisq_independence`, were read as numbers,
+  so every text label became 0. The group functions silently returned `NULL`,
+  `stat_contingency_table` returned a 1x1 table and `stat_chisq_independence`
+  raised an error. These columns now accept text (and blob) labels. Numeric
+  labels give exactly the same results as before; with text, the labels sort in
+  SQLite's order (numbers, then text, then blobs), which also sets the control
+  index of `stat_dunnett_posthoc`. `stat_logrank` still takes a numeric group
+  (0 versus any other value).
 - **The rolling window functions placed each window on the wrong row**:
   `stat_rolling_mean`, `stat_rolling_std`, `stat_rolling_min`,
   `stat_rolling_max`, `stat_rolling_sum` and `stat_moving_avg` returned, on row

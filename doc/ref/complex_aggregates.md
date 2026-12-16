@@ -126,6 +126,7 @@ SELECT stat_t_test_welch(control, treatment) FROM trial;
 ### stat_chisq_independence
 
 Performs a **chi-square test of independence**. Pass two categorical variables.
+The categories can be numbers or text (see [Labels](#labels)).
 
 **Syntax**: `stat_chisq_independence(col1, col2)`
 
@@ -164,6 +165,7 @@ SELECT stat_mann_whitney(drug, placebo) FROM trial;
 ### stat_anova1
 
 Performs a **one-way ANOVA**. Pass values as the first argument and group labels as the second.
+The group labels can be numbers or text (see [Labels](#labels)).
 
 **Syntax**: `stat_anova1(value, group)`
 
@@ -179,6 +181,7 @@ SELECT stat_anova1(score, class) FROM students;
 ### stat_contingency_table
 
 Creates a **contingency table** as JSON. Pass two categorical variables.
+The categories can be numbers or text (see [Labels](#labels)).
 
 **Syntax**: `stat_contingency_table(col1, col2)`
 
@@ -293,7 +296,9 @@ Returns the **log-rank test** (comparison of survival curves between two groups)
 |---|---|
 | `time` | Survival time |
 | `event` | Event occurred (1) / Censored (0) |
-| `group` | Group label |
+| `group` | Group (numeric: `0` versus any other value) |
+
+The `group` of `stat_logrank` must be numeric; text labels are not supported.
 
 ```sql
 SELECT stat_logrank(time, event, treatment_group) FROM clinical_trial;
@@ -431,6 +436,26 @@ SELECT stat_sample(val, 5) FROM data;
 
 Take a value column and a group column, exactly like `stat_anova1`. Groups are
 numbered 0, 1, 2, … in ascending order of the group column's values.
+
+### Labels
+
+A group column (and both columns of `stat_contingency_table` and
+`stat_chisq_independence`) holds category labels, which can be numbers or text.
+
+- When every label is numeric, the labels sort in numeric order
+- When there is text, the labels follow SQLite's order: numbers first, then
+  text, then blobs, with text compared byte by byte. For example `2`, `10` and
+  `'x'` sort in that order
+- The number `1` and the text `'1'` are different labels
+- Rows whose label is `NULL` are skipped
+
+The control index `ctrl` of `stat_dunnett_posthoc` counts in this order.
+
+```sql
+-- One-way ANOVA over text labels ('ctl' is index 0)
+SELECT stat_anova1(score, arm) FROM trial;
+SELECT stat_dunnett_posthoc(score, arm, 0) FROM trial;
+```
 
 | Function | Syntax | Description |
 |---|---|---|

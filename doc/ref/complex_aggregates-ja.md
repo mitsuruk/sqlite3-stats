@@ -126,6 +126,7 @@ SELECT stat_t_test_welch(control, treatment) FROM trial;
 ### stat_chisq_independence
 
 **カイ二乗独立性検定**を実行する。2つのカテゴリカル変数を渡す。
+カテゴリは数値でも文字列でもよい([ラベルの扱い](#ラベルの扱い)を参照)。
 
 **構文**: `stat_chisq_independence(col1, col2)`
 
@@ -164,6 +165,7 @@ SELECT stat_mann_whitney(drug, placebo) FROM trial;
 ### stat_anova1
 
 **一元配置分散分析**を実行する。第1引数に値、第2引数にグループラベルを渡す。
+グループラベルは数値でも文字列でもよい([ラベルの扱い](#ラベルの扱い)を参照)。
 
 **構文**: `stat_anova1(value, group)`
 
@@ -179,6 +181,7 @@ SELECT stat_anova1(score, class) FROM students;
 ### stat_contingency_table
 
 **分割表**を JSON で作成する。2つのカテゴリカル変数を渡す。
+カテゴリは数値でも文字列でもよい([ラベルの扱い](#ラベルの扱い)を参照)。
 
 **構文**: `stat_contingency_table(col1, col2)`
 
@@ -293,7 +296,9 @@ SELECT stat_nelson_aalen(time, event) FROM survival_data;
 |---|---|
 | `time` | 生存時間 |
 | `event` | イベント発生（1）/ 打ち切り（0） |
-| `group` | グループラベル |
+| `group` | グループ(数値。`0` とそれ以外の 2 群に分ける) |
+
+`stat_logrank` の `group` は数値で指定する。文字列のラベルには対応していない。
 
 ```sql
 SELECT stat_logrank(time, event, treatment_group) FROM clinical_trial;
@@ -431,6 +436,25 @@ SELECT stat_sample(val, 5) FROM data;
 
 `stat_anova1` と同じく「値列 + 群列」を取る。群は群列の値の昇順に
 0, 1, 2, … と番号が振られる。
+
+### ラベルの扱い
+
+群列(および `stat_contingency_table`・`stat_chisq_independence` の 2 列)は
+カテゴリのラベルとして扱い、数値でも文字列でもよい。
+
+- ラベルがすべて数値なら、数値の昇順に並ぶ
+- 文字列を含む場合は SQLite の並び順に従う。数値が先、次に文字列、最後に BLOB の順で、
+  文字列はバイト単位で比較する。たとえば `2`, `10`, `'x'` はこの順になる
+- 数値の `1` と文字列の `'1'` は別のラベルになる
+- ラベルが `NULL` の行は無視する
+
+`stat_dunnett_posthoc` の対照群の添字(`ctrl`)は、この並び順で数える。
+
+```sql
+-- 文字列のラベルで分散分析する('ctl' が添字 0 になる)
+SELECT stat_anova1(score, arm) FROM trial;
+SELECT stat_dunnett_posthoc(score, arm, 0) FROM trial;
+```
 
 | 関数 | 構文 | 説明 |
 |---|---|---|
