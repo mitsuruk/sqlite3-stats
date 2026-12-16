@@ -170,17 +170,21 @@ GROUP BY class;
 -- 1 標本 t 検定（H0: mu = 50）
 SELECT stat_t_test(score, 50) FROM exam_results;
 
--- 2 標本 Welch の t 検定（JSON を返却）
-SELECT stat_t_test_welch(value, group_id) FROM measurements;
+-- 2 標本 Welch の t 検定: 2 つの値の列を比較する（JSON を返却）
+SELECT stat_t_test_welch(control, treatment) FROM trial;
 ```
 
 ### ウィンドウ関数
 
 ```sql
+-- フレームはパーティション全体を範囲にする必要がある。
+-- stat_ema の第 2 引数はスパンで、alpha = 2 / (span + 1)。
 SELECT date, price,
-       stat_rolling_mean(price, 7) OVER (ORDER BY date) AS ma7,
-       stat_ema(price, 0.3)        OVER (ORDER BY date) AS ema
-FROM stock_prices;
+       stat_rolling_mean(price, 7) OVER w AS ma7,
+       stat_ema(price, 7)          OVER w AS ema7
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ### 分布関数（スカラー）
@@ -190,7 +194,8 @@ FROM stock_prices;
 SELECT stat_normal_quantile(0.975, 0, 1);  -- 1.96
 
 -- 検出力分析: 2 標本 t 検定に必要なサンプルサイズ
-SELECT stat_n_t2(0.5, 0.05, 0.80);  -- 効果量=0.5, alpha=0.05, 検出力=0.80
+-- 引数は 効果量, 検出力, alpha の順。1 群あたりの n を返す（正規近似）。
+SELECT stat_n_t2(0.5, 0.80, 0.05);  -- 63
 ```
 
 ## 共通仕様

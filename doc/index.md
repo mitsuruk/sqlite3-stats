@@ -57,10 +57,12 @@ FROM exam_results;
 -- One-sample t-test
 SELECT stat_t_test(score, 50) FROM exam_results;
 
--- Window function: rolling mean
+-- Window function: rolling mean (the frame must cover the whole partition)
 SELECT date, price,
-       stat_rolling_mean(price, 7) OVER (ORDER BY date) AS ma7
-FROM stock_prices;
+       stat_rolling_mean(price, 7) OVER w AS ma7
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 
 -- Distribution function
 SELECT stat_normal_quantile(0.975, 0, 1);  -- 1.96

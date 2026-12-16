@@ -172,17 +172,21 @@ GROUP BY class;
 -- One-sample t-test (H0: mu = 50)
 SELECT stat_t_test(score, 50) FROM exam_results;
 
--- Two-sample Welch's t-test (returns JSON)
-SELECT stat_t_test_welch(value, group_id) FROM measurements;
+-- Two-sample Welch's t-test on two value columns (returns JSON)
+SELECT stat_t_test_welch(control, treatment) FROM trial;
 ```
 
 ### Window Functions
 
 ```sql
+-- The frame must cover the whole partition.
+-- stat_ema takes a span: alpha = 2 / (span + 1).
 SELECT date, price,
-       stat_rolling_mean(price, 7) OVER (ORDER BY date) AS ma7,
-       stat_ema(price, 0.3)        OVER (ORDER BY date) AS ema
-FROM stock_prices;
+       stat_rolling_mean(price, 7) OVER w AS ma7,
+       stat_ema(price, 7)          OVER w AS ema7
+FROM stock_prices
+WINDOW w AS (ORDER BY date ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+ORDER BY date;
 ```
 
 ### Distribution Functions (Scalar)
@@ -192,7 +196,8 @@ FROM stock_prices;
 SELECT stat_normal_quantile(0.975, 0, 1);  -- 1.96
 
 -- Power analysis: required sample size for two-sample t-test
-SELECT stat_n_t2(0.5, 0.05, 0.80);  -- effect size=0.5, alpha=0.05, power=0.80
+-- Arguments: effect size, power, alpha. Returns n per group (normal approximation).
+SELECT stat_n_t2(0.5, 0.80, 0.05);  -- 63
 ```
 
 ## Common Specifications
