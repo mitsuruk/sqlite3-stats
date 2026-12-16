@@ -4,9 +4,10 @@ A loadable extension that adds **258 statistical functions** to SQLite3.
 
 ## Overview
 
-sqlite3StatisticalLibrary is a SQLite3 loadable extension that provides 258 statistical functions callable directly from SQL. Built on [statcpp](https://github.com/mitsuruk/statcpp) (a C++17 header-only statistics library with 390 functions), this extension exposes a curated subset of statistical capabilities as native SQL functions.
+sqlite3-stats (formerly sqlite3StatisticalLibrary) is a SQLite3 loadable extension that provides 258 statistical functions callable directly from SQL. Built on [statcpp](https://github.com/mitsuruk/statcpp) (a C++17 header-only statistics library with 390 functions), this extension exposes a curated subset of statistical capabilities as native SQL functions.
 
-All 258 functions are verified by 266 integration tests.
+All 258 functions are verified by 266 integration tests
+and 472 Google Test automated tests.
 
 ### Key Features
 
@@ -15,7 +16,7 @@ All 258 functions are verified by 266 integration tests.
 - **Standard SQL interface** — use with `SELECT`, `GROUP BY`, `HAVING`, subqueries, etc.
 - **Window function support** — rolling statistics, moving averages, outlier detection
 - **JSON output** — complex results (multi-value, frequency tables, test results) returned as JSON
-- **Cross-platform** — macOS and Linux
+- **Cross-platform** — macOS, Linux, and Windows (MSVC)
 
 ### Function Categories
 
@@ -34,17 +35,18 @@ All 258 functions are verified by 266 integration tests.
 ### Build
 
 ```bash
-git clone https://github.com/mitsuruk/sqlite3StatisticalLibrary.git
-cd sqlite3StatisticalLibrary
-mkdir build && cd build
-cmake ..
-make
+git clone https://github.com/mitsuruk/sqlite3-stats.git
+cd sqlite3-stats
+cmake -B build
+cmake --build build
 ```
+
+On Windows (MSVC), build with `cmake --build build --config Release`.
 
 ### Load the Extension
 
 ```sql
-.load ./ext_funcs sqlite3_ext_funcs_init
+.load ./build/ext_funcs sqlite3_ext_funcs_init
 ```
 
 ### Usage Examples
