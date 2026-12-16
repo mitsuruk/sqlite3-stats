@@ -30,6 +30,10 @@ static int print_callback(void* /*unused*/, int ncols, char** values, char** nam
 }
 
 // Helper to execute SQL and display results
+// Number of SQL statements that failed. main() reports it and exits with 1,
+// so CI notices a broken demo instead of seeing "[OK]" after an "[ERROR]".
+static int sql_error_count = 0;
+
 static bool exec_sql(sqlite3* db, const char* sql, const char* label = nullptr) {
     if (label) {
         std::cout << label << "\n";
@@ -40,6 +44,7 @@ static bool exec_sql(sqlite3* db, const char* sql, const char* label = nullptr) 
     if (rc != SQLITE_OK) {
         std::cerr << "  [ERROR] " << errmsg << "\n";
         sqlite3_free(errmsg);
+        ++sql_error_count;
         return false;
     }
     return true;
@@ -948,9 +953,17 @@ int main() {
         "UNION ALL SELECT val, CAST(grp AS REAL) FROM grp_data WHERE grp=1);",
         "\n[122] stat_mann_whitney — Mann-Whitney U test");
 
+    // Two categorical columns with text labels for [123] and [125]
+    // Expected values are measured against R 4.4.2
+    exec_sql(db, "CREATE TABLE cat_xy(x TEXT, y TEXT);", nullptr);
     exec_sql(db,
-        "SELECT stat_chisq_independence(x, y) FROM cat_data;",
-        "\n[123] stat_chisq_independence — chi-square independence test");
+        "INSERT INTO cat_xy VALUES"
+        "('M','x'),('M','x'),('M','y'),('F','y'),"
+        "('F','y'),('F','x'),('M','x'),('F','y');", nullptr);
+
+    exec_sql(db,
+        "SELECT stat_chisq_independence(x, y) FROM cat_xy;",
+        "\n[123] stat_chisq_independence — R chisq.test(correct=FALSE): statistic=2, p=0.1572992");
 
     exec_sql(db,
         "SELECT stat_anova1(val, CAST(grp AS REAL)) FROM grp_data;",
@@ -996,8 +1009,8 @@ int main() {
         "\n[124g] stat_stratified_sample — 40% of 5 rows per group = 6 in total");
 
     exec_sql(db,
-        "SELECT stat_contingency_table(x, y) FROM cat_data;",
-        "\n[125] stat_contingency_table — 2D contingency table");
+        "SELECT stat_contingency_table(x, y) FROM cat_xy;",
+        "\n[125] stat_contingency_table — rows M, F by first appearance: [[3,1],[1,3]]");
 
     exec_sql(db,
         "SELECT stat_cohens_d2(val, grp) FROM "
@@ -1396,6 +1409,10 @@ int main() {
 
     // Cleanup
     sqlite3_close(db);
+    if (sql_error_count > 0) {
+        std::cerr << "\n[FAILED] " << sql_error_count << " SQL statement(s) failed.\n";
+        return 1;
+    }
     std::cout << "\n[OK] All tests completed (266 tests).\n";
 
     return 0;
