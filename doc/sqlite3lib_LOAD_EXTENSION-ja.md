@@ -178,7 +178,7 @@ sqlite3StatisticalLibrary/
 | `stat_minkowski_dist(a, b, p)` | 数値, 数値, 数値 | 数値 | ミンコフスキー距離 |
 | `stat_chebyshev_dist(a, b)` | 数値, 数値 | 数値 | チェビシェフ距離 |
 
-#### ウィンドウ関数（23関数）
+#### ウィンドウ関数（26関数）
 
 ウィンドウ関数は全行スキャン型で実装されている。各行に対して1つの値を返す。`OVER()` 句なしでも使用可能。
 
@@ -207,8 +207,11 @@ sqlite3StatisticalLibrary/
 | `stat_outliers_zscore(col)` | 数値 1 | 数値/行 | 外れ値検出（Z スコア法） |
 | `stat_outliers_mzscore(col)` | 数値 1 | 数値/行 | 外れ値検出（修正 Z スコア法） |
 | `stat_winsorize(col, pct)` | 数値, 整数 | 数値/行 | ウィンザライズ |
+| `stat_bonferroni(p)` | 数値 1 | 数値/行 | Bonferroni 補正 |
+| `stat_bh_correction(p)` | 数値 1 | 数値/行 | Benjamini-Hochberg 補正 |
+| `stat_holm_correction(p)` | 数値 1 | 数値/行 | Holm 補正 |
 
-#### 複合集約関数（32関数）
+#### 複合集約関数（41関数）
 
 結果がJSON（複数値）を返す集約関数、または2標本検定・生存時間解析などの複合集約関数。
 
@@ -227,6 +230,14 @@ sqlite3StatisticalLibrary/
 | `stat_f_test(grp1, grp2)` | 数値, 数値 | JSON | F 検定（分散比較） |
 | `stat_mann_whitney(grp1, grp2)` | 数値, 数値 | JSON | Mann-Whitney U 検定 |
 | `stat_anova1(val, grp)` | 数値, 数値 | JSON | 一元配置分散分析 |
+| `stat_kruskal_wallis(val, grp)` | 数値, 数値 | JSON | Kruskal-Wallis 検定 |
+| `stat_levene(val, grp)` | 数値, 数値 | JSON | Levene 検定（等分散性） |
+| `stat_bartlett(val, grp)` | 数値, 数値 | JSON | Bartlett 検定（等分散性） |
+| `stat_cohens_f(val, grp)` | 数値, 数値 | 数値 | Cohen's f（分散分析の効果量） |
+| `stat_tukey_hsd(val, grp [,alpha])` | 2〜3 | JSON | Tukey HSD 事後検定（全ペア） |
+| `stat_bonferroni_posthoc(val, grp [,alpha])` | 2〜3 | JSON | Bonferroni 事後検定（全ペア） |
+| `stat_scheffe_posthoc(val, grp [,alpha])` | 2〜3 | JSON | Scheffé 事後検定（全ペア） |
+| `stat_dunnett_posthoc(val, grp [,ctrl, alpha])` | 2〜4 | JSON | Dunnett 事後検定（対照群との比較） |
 | `stat_contingency_table(col1, col2)` | 数値, 数値 | JSON | 分割表作成 |
 | `stat_cohens_d2(grp1, grp2)` | 数値, 数値 | 数値 | Cohen's d（2標本） |
 | `stat_hedges_g2(grp1, grp2)` | 数値, 数値 | 数値 | Hedges' g（2標本） |
@@ -246,8 +257,9 @@ sqlite3StatisticalLibrary/
 | `stat_pacf(col, max_lag)` | 数値, 数値 | JSON | 偏自己相関関数 |
 | `stat_sample_replace(col, n)` | 数値, 数値 | JSON | 復元抽出 |
 | `stat_sample(col, n)` | 数値, 数値 | JSON | 非復元抽出 |
+| `stat_stratified_sample(val, grp [,ratio])` | 2〜3 | JSON | 層化抽出 |
 
-#### スカラー関数 — 検定補助（40関数）
+#### スカラー関数 — 検定補助（38関数）
 
 パラメータのみで計算が完結するスカラー関数。検定の p 値計算や信頼区間の導出に必須。
 
@@ -279,8 +291,6 @@ sqlite3StatisticalLibrary/
 | `stat_z_test_prop(x, n, p0)` | 3 | JSON | 1標本比率 z 検定 |
 | `stat_z_test_prop2(x1, n1, x2, n2)` | 4 | JSON | 2標本比率 z 検定 |
 | `stat_bonferroni(p, m)` | 2 | 数値 | Bonferroni 補正 |
-| `stat_bh_correction(p, rank, total)` | 3 | 数値 | Benjamini-Hochberg 補正 |
-| `stat_holm_correction(p, rank, total)` | 3 | 数値 | Holm 補正 |
 | `stat_fisher_exact(a, b, c, d)` | 4 | JSON | Fisher 正確確率検定 |
 | `stat_odds_ratio(a, b, c, d)` | 4 | 数値 | オッズ比 |
 | `stat_relative_risk(a, b, c, d)` | 4 | 数値 | 相対リスク |

@@ -180,7 +180,7 @@ delegating the statistical computation logic to statcpp.
 | `stat_minkowski_dist(a, b, p)` | numeric, numeric, numeric | numeric | Minkowski distance |
 | `stat_chebyshev_dist(a, b)` | numeric, numeric | numeric | Chebyshev distance |
 
-#### Window Functions (23 functions)
+#### Window Functions (26 functions)
 
 Window functions are implemented using a full-scan approach. Each row returns a single value. Can also be used without an `OVER()` clause.
 
@@ -209,8 +209,11 @@ Window functions are implemented using a full-scan approach. Each row returns a 
 | `stat_outliers_zscore(col)` | numeric x1 | numeric/row | Outlier detection (Z-score method) |
 | `stat_outliers_mzscore(col)` | numeric x1 | numeric/row | Outlier detection (modified Z-score method) |
 | `stat_winsorize(col, pct)` | numeric, integer | numeric/row | Winsorization |
+| `stat_bonferroni(p)` | numeric x1 | numeric/row | Bonferroni correction |
+| `stat_bh_correction(p)` | numeric x1 | numeric/row | Benjamini-Hochberg (FDR) correction |
+| `stat_holm_correction(p)` | numeric x1 | numeric/row | Holm (step-down) correction |
 
-#### Composite Aggregate Functions (32 functions)
+#### Composite Aggregate Functions (41 functions)
 
 Aggregate functions that return JSON (multiple values), or composite aggregate functions such as two-sample tests and survival analysis.
 
@@ -229,6 +232,14 @@ Aggregate functions that return JSON (multiple values), or composite aggregate f
 | `stat_f_test(grp1, grp2)` | numeric, numeric | JSON | F-test (variance comparison) |
 | `stat_mann_whitney(grp1, grp2)` | numeric, numeric | JSON | Mann-Whitney U test |
 | `stat_anova1(val, grp)` | numeric, numeric | JSON | One-way ANOVA |
+| `stat_kruskal_wallis(val, grp)` | numeric, numeric | JSON | Kruskal-Wallis test |
+| `stat_levene(val, grp)` | numeric, numeric | JSON | Levene test (homogeneity of variance) |
+| `stat_bartlett(val, grp)` | numeric, numeric | JSON | Bartlett test (homogeneity of variance) |
+| `stat_cohens_f(val, grp)` | numeric, numeric | numeric | Cohen's f (ANOVA effect size) |
+| `stat_tukey_hsd(val, grp [,alpha])` | 2-3 | JSON | Tukey HSD post-hoc test (all pairs) |
+| `stat_bonferroni_posthoc(val, grp [,alpha])` | 2-3 | JSON | Bonferroni post-hoc test (all pairs) |
+| `stat_scheffe_posthoc(val, grp [,alpha])` | 2-3 | JSON | Scheffé post-hoc test (all pairs) |
+| `stat_dunnett_posthoc(val, grp [,ctrl, alpha])` | 2-4 | JSON | Dunnett post-hoc test (vs. control) |
 | `stat_contingency_table(col1, col2)` | numeric, numeric | JSON | Contingency table |
 | `stat_cohens_d2(grp1, grp2)` | numeric, numeric | numeric | Cohen's d (two-sample) |
 | `stat_hedges_g2(grp1, grp2)` | numeric, numeric | numeric | Hedges' g (two-sample) |
@@ -248,8 +259,9 @@ Aggregate functions that return JSON (multiple values), or composite aggregate f
 | `stat_pacf(col, max_lag)` | numeric, numeric | JSON | Partial autocorrelation function |
 | `stat_sample_replace(col, n)` | numeric, numeric | JSON | Sampling with replacement |
 | `stat_sample(col, n)` | numeric, numeric | JSON | Sampling without replacement |
+| `stat_stratified_sample(val, grp [,ratio])` | 2-3 | JSON | Stratified sampling |
 
-#### Scalar Functions -- Test Helpers (40 functions)
+#### Scalar Functions -- Test Helpers (38 functions)
 
 Scalar functions that compute results from parameters alone. Essential for calculating p-values and deriving confidence intervals in statistical tests.
 
@@ -281,8 +293,6 @@ Scalar functions that compute results from parameters alone. Essential for calcu
 | `stat_z_test_prop(x, n, p0)` | 3 | JSON | One-sample proportion z-test |
 | `stat_z_test_prop2(x1, n1, x2, n2)` | 4 | JSON | Two-sample proportion z-test |
 | `stat_bonferroni(p, m)` | 2 | numeric | Bonferroni correction |
-| `stat_bh_correction(p, rank, total)` | 3 | numeric | Benjamini-Hochberg correction |
-| `stat_holm_correction(p, rank, total)` | 3 | numeric | Holm correction |
 | `stat_fisher_exact(a, b, c, d)` | 4 | JSON | Fisher's exact test |
 | `stat_odds_ratio(a, b, c, d)` | 4 | numeric | Odds ratio |
 | `stat_relative_risk(a, b, c, d)` | 4 | numeric | Relative risk |

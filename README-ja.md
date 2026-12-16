@@ -34,10 +34,12 @@ sqlite3-stats (旧称: sqlite3StatisticalLibrary) は、SQL から直接呼び�
 | 基本集約関数 | 24 | 単一カラム: `SELECT stat_xxx(col) FROM t` |
 | パラメータ付き集約関数 | 20 | パラメータ指定: `SELECT stat_xxx(col, param) FROM t` |
 | 2 カラム集約関数 | 27 | 2 カラム入力: `SELECT stat_xxx(col1, col2) FROM t` |
-| ウィンドウ関数 | 23 | 全行スキャン型ウィンドウ関数（行ごとに値を返却） |
-| 複合集約関数 | 32 | JSON 返却の集約関数、2 標本検定、生存時間解析 |
-| スカラー関数 — 検定・補助 | 40 | 分布関数、比率検定、多重検定補正 |
+| ウィンドウ関数 | 26 | 全行スキャン型ウィンドウ関数（行ごとに値を返却） |
+| 複合集約関数 | 41 | JSON 返却の集約関数、2 標本検定、生存時間解析 |
+| スカラー関数 — 検定・補助 | 38 | 分布関数、比率検定、多重検定補正 |
 | スカラー関数 — 分布・変換 | 83 | 連続・離散分布、効果量変換、検出力分析 |
+
+`stat_bonferroni` はウィンドウ関数形式とスカラー形式の両方を持つため、個数の合計は 258 個の名前に対して 259 件になる。
 
 ## クイックスタート
 
@@ -221,13 +223,13 @@ sqlite3-stats/
 ├── README-ja.md                           # このファイル（日本語版）
 ├── tests/
 │   ├── test_helpers.hpp                   # Google Test フィクスチャ・ヘルパー
-│   ├── basic_aggregates_test.cpp          # 24 関数, 61 テスト
-│   ├── parameterized_aggregates_test.cpp  # 20 関数, 49 テスト
-│   ├── two_column_aggregates_test.cpp     # 27 関数, 56 テスト
-│   ├── window_functions_test.cpp          # 26 関数, 46 テスト
-│   ├── complex_aggregates_test.cpp        # 41 関数, 80 テスト
-│   ├── scalar_tests_helpers_test.cpp      # 38 関数, 42 テスト
-│   └── scalar_distributions_test.cpp      # 83 関数, 90 テスト
+│   ├── basic_aggregates_test.cpp          # 24 関数, 63 テスト
+│   ├── parameterized_aggregates_test.cpp  # 20 関数, 56 テスト
+│   ├── two_column_aggregates_test.cpp     # 27 関数, 66 テスト
+│   ├── window_functions_test.cpp          # 26 関数, 56 テスト
+│   ├── complex_aggregates_test.cpp        # 41 関数, 83 テスト
+│   ├── scalar_tests_helpers_test.cpp      # 38 関数, 46 テスト
+│   └── scalar_distributions_test.cpp      # 83 関数, 102 テスト
 ├── src/
 │   ├── ext_funcs.cpp                      # 拡張機能: 258 個の SQL 関数
 │   ├── main.cpp                           # レガシーテストランナー（266 テスト）

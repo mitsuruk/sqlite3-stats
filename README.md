@@ -34,10 +34,13 @@ All 258 functions are verified by 266 integration tests and 472 Google Test auto
 | Basic aggregates | 24 | Single-column: `SELECT stat_xxx(col) FROM t` |
 | Parameterized aggregates | 20 | With parameters: `SELECT stat_xxx(col, param) FROM t` |
 | Two-column aggregates | 27 | Two-column input: `SELECT stat_xxx(col1, col2) FROM t` |
-| Window functions | 23 | Full-scan window functions returning one value per row |
-| Complex aggregates | 32 | JSON-returning aggregates, two-sample tests, survival analysis |
-| Scalar — tests/helpers | 40 | Distribution functions, proportion tests, multiple testing corrections |
+| Window functions | 26 | Full-scan window functions returning one value per row |
+| Complex aggregates | 41 | JSON-returning aggregates, two-sample tests, survival analysis |
+| Scalar — tests/helpers | 38 | Distribution functions, proportion tests, multiple testing corrections |
 | Scalar — distributions | 83 | Continuous/discrete distributions, effect size conversions, power analysis |
+
+`stat_bonferroni` has both a window form and a scalar form, so the counts add up
+to 259 for 258 distinct names.
 
 ## Quick Start
 
@@ -222,13 +225,13 @@ sqlite3-stats/
 ├── README-ja.md                           # Japanese README
 ├── tests/
 │   ├── test_helpers.hpp                   # Google Test fixture & helpers
-│   ├── basic_aggregates_test.cpp          # 24 functions, 61 tests
-│   ├── parameterized_aggregates_test.cpp  # 20 functions, 49 tests
-│   ├── two_column_aggregates_test.cpp     # 27 functions, 56 tests
-│   ├── window_functions_test.cpp          # 26 functions, 46 tests
-│   ├── complex_aggregates_test.cpp        # 41 functions, 80 tests
-│   ├── scalar_tests_helpers_test.cpp      # 38 functions, 42 tests
-│   └── scalar_distributions_test.cpp      # 83 functions, 90 tests
+│   ├── basic_aggregates_test.cpp          # 24 functions, 63 tests
+│   ├── parameterized_aggregates_test.cpp  # 20 functions, 56 tests
+│   ├── two_column_aggregates_test.cpp     # 27 functions, 66 tests
+│   ├── window_functions_test.cpp          # 26 functions, 56 tests
+│   ├── complex_aggregates_test.cpp        # 41 functions, 83 tests
+│   ├── scalar_tests_helpers_test.cpp      # 38 functions, 46 tests
+│   └── scalar_distributions_test.cpp      # 83 functions, 102 tests
 ├── src/
 │   ├── ext_funcs.cpp                      # Extension: 258 SQL functions
 │   ├── main.cpp                           # Legacy test runner (266 tests)
